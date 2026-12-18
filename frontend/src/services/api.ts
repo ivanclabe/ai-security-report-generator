@@ -7,6 +7,7 @@ import type {
   Company,
   ConversationSummary,
   Evaluation,
+  ExchangeRate,
   FailedRun,
   GenerateReportRequest,
   LLMCatalog,
@@ -253,7 +254,7 @@ export const listOpsEvents = (params: { level?: string; category?: string; q?: s
   request<{ items: OpsEvent[]; total: number | null }>(`/observability/events${query(params)}`);
 export const listRequests = (limit = 100) =>
   request<{ items: RequestRecord[]; stats: RequestStats }>(`/observability/requests?limit=${limit}`);
-export const listExecutions = (limit = 50) => request<{ items: AgentExecution[] }>(`/observability/executions?limit=${limit}`);
+export const listExecutions = (limit = 50) => request<{ items: AgentExecution[]; exchange_rate: ExchangeRate | null }>(`/observability/executions?limit=${limit}`);
 
 // ---- AI providers --------------------------------------------------------------------------
 

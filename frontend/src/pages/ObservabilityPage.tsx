@@ -11,13 +11,15 @@ import { Tabs } from "../components/ui/Tabs";
 import {
   CATEGORY_LABELS,
   EXECUTION_STATUS,
+  formatCost,
   formatDateTime,
   formatDuration,
+  formatRate,
   formatRelative,
   formatUptime,
 } from "../lib/format";
 import * as api from "../services/api";
-import type { AgentExecution, ObservabilitySummary, OpsEvent, RequestRecord } from "../types";
+import type { AgentExecution, ExchangeRate, ObservabilitySummary, OpsEvent, RequestRecord } from "../types";
 
 const LEVEL_TONE: Record<string, Tone> = { INFO: "info", WARNING: "warning", ERROR: "danger" };
 
@@ -176,10 +178,14 @@ function RequestsTab() {
 
 function ExecutionsTab() {
   const [items, setItems] = useState<AgentExecution[] | null>(null);
+  const [rate, setRate] = useState<ExchangeRate | null>(null);
   useEffect(() => {
     api
       .listExecutions(100)
-      .then((r) => setItems(r.items))
+      .then((r) => {
+        setRate(r.exchange_rate);
+        setItems(r.items);
+      })
       .catch(() => setItems([]));
   }, []);
   if (items === null) return <LoadingBlock label="Cargando ejecuciones…" />;
@@ -211,13 +217,14 @@ function ExecutionsTab() {
                 <td className="text-fg-muted">{e.company_id ?? "—"}</td>
                 <td className="whitespace-nowrap text-right text-fg-muted">{formatDuration(e.duration_ms)}</td>
                 <td className="whitespace-nowrap text-right text-fg-muted">
-                  {e.estimated_cost_usd != null ? `US$ ${Number(e.estimated_cost_usd).toFixed(3)}` : "—"}
+                  {formatCost(e.estimated_cost_usd, rate)}
                 </td>
               </tr>
             );
           })}
         </tbody>
       </table>
+      {rate && <p className="px-4 py-3 text-xs text-fg-muted">Costos convertidos a pesos con la {formatRate(rate)}. Los modelos locales no tienen costo.</p>}
     </div>
   );
 }

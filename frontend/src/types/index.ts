@@ -77,10 +77,19 @@ export interface ReportVersionDetails {
   } | null;
 }
 
+/** The official rate (TRM) that converts costs to pesos. */
+export interface ExchangeRate {
+  cop_per_usd: number;
+  /** YYYY-MM-DD */
+  date: string;
+}
+
 export interface ReportDetails {
   report_id: string;
   company: string | null;
   versions: ReportVersionDetails[];
+  /** null = it could not be read; costs are shown in dollars. */
+  exchange_rate: ExchangeRate | null;
 }
 
 export interface ProgressEvent {

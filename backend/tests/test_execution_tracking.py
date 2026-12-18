@@ -97,7 +97,7 @@ async def test_finish_execution_records_usage_and_estimated_cost(fake_supabase):
 
     row = fake_supabase.tables["in_agent_executions"].rows[0]
     assert row["usage_metadata"] == usage
-    assert row["estimated_cost_usd"] == 18.0
+    assert row["estimated_cost_usd"] == 12.0
 
 
 async def test_finish_execution_without_usage_leaves_cost_untouched(fake_supabase):

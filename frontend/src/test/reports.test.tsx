@@ -279,6 +279,7 @@ describe("Informes", () => {
         },
         { ...version, version: 1, template: null, run: null },
       ],
+      exchange_rate: null,
     });
     render(<App start="/informes" />);
     fireEvent.click(await screen.findByRole("button", { name: /^Detalles de ACME Corp/ }));

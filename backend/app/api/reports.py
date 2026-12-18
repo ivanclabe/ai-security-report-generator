@@ -10,7 +10,7 @@ from app.api.deps import get_conversation_service
 from app.auth import require_user
 from app.schemas.api import LLMSelectionIn
 from app.security.context import CurrentUser
-from app.services import audit, llm_runtime
+from app.services import audit, exchange_rate, llm_runtime
 from app.services.conversation_service import ConversationService
 from app.services.report import run_details
 from app.services.report.document import DocumentGenerationError, pdf_of
@@ -70,7 +70,10 @@ async def get_report_details(report_id: str, service: ConversationService = Depe
     report = await service.get_report(report_id)
     if not report:
         raise HTTPException(status_code=404, detail="Report not found")
-    return {"report_id": report_id, "company": report.get("company"), "versions": await run_details.of_report(report_id)}
+    versions = await run_details.of_report(report_id)
+    has_cost = any(v["run"] and v["run"]["estimated_cost_usd"] for v in versions)
+    return {"report_id": report_id, "company": report.get("company"), "versions": versions,
+            "exchange_rate": await exchange_rate.current() if has_cost else None}
 
 
 @router.get("/{report_id}")

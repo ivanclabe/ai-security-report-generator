@@ -1,3 +1,5 @@
+import type { ExchangeRate } from "../types";
+
 const time = new Intl.DateTimeFormat("es-CO", { timeStyle: "short" });
 const month = new Intl.DateTimeFormat("es-CO", { month: "short" });
 /** "3 dic 2026": a month in words is never mistaken for a day. */
@@ -33,6 +35,23 @@ export function formatDuration(ms: number | null | undefined): string {
   if (seconds < 60) return `${seconds.toFixed(1).replace(".", ",")} s`;
   const minutes = Math.floor(seconds / 60);
   return `${minutes} min ${Math.round(seconds % 60)} s`;
+}
+
+const pesos = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 });
+const centavos = new Intl.NumberFormat("es-CO", { maximumSignificantDigits: 2 });
+const dollars = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 4 });
+
+/** "$ 145 COP"; in dollars when there is no rate to convert with. */
+export function formatCost(usd: number | null | undefined, rate: ExchangeRate | null | undefined): string {
+  if (usd === null || usd === undefined) return "—";
+  if (!rate) return `US$ ${dollars.format(usd)}`;
+  const cop = usd * rate.cop_per_usd;
+  return `$ ${(cop < 10 ? centavos : pesos).format(cop)} COP`;
+}
+
+/** The day's rate in words, for whoever wonders where the pesos come from. */
+export function formatRate(rate: ExchangeRate): string {
+  return `TRM del ${formatDate(`${rate.date}T00:00:00`)}: $ ${new Intl.NumberFormat("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(rate.cop_per_usd)}`;
 }
 
 export function formatUptime(seconds: number): string {

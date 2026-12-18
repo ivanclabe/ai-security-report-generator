@@ -8,6 +8,7 @@ from app.llm.registry import ADAPTER_CLASSES
 from app.llm.types import PROVIDER_LABELS
 from app.services import supabase_rest as db
 from app.services.report import word_templates
+from app.services.report.cost_estimation import cost_of_run
 from app.services.repositories import ReportRepository, ReportTemplateRepository
 
 FAILED_RUNS_DAYS = 7
@@ -72,7 +73,7 @@ async def of_report(report_id: str) -> list[dict]:
                     "request": {field: params.get(field) for field in _REQUEST_FIELDS},
                     "generated_by": names[run.get("triggered_by")],
                     "duration_ms": run.get("duration_ms"),
-                    "estimated_cost_usd": run.get("estimated_cost_usd"),
+                    "estimated_cost_usd": cost_of_run(run),
                     "system_version": run.get("system_version"),
                 },
             }

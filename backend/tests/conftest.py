@@ -174,6 +174,23 @@ def llm_servers():
 
 
 @pytest.fixture(autouse=True)
+def trm(monkeypatch):
+    """The official exchange rate, without asking the government's server. Returns the days asked."""
+    from app.services import exchange_rate
+
+    asked: list[str] = []
+
+    async def fetch(today: str):
+        asked.append(today)
+        return exchange_rate.ExchangeRate(cop_per_usd=4000, date=today, valid_until=today)
+
+    exchange_rate.reset()
+    monkeypatch.setattr(exchange_rate, "_fetch", fetch)
+    yield asked
+    exchange_rate.reset()
+
+
+@pytest.fixture(autouse=True)
 def _fake_supabase_auth(monkeypatch):
     monkeypatch.setattr("app.auth.get_token_verifier", lambda: FakeTokenVerifier())
 

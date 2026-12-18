@@ -1,17 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AUDIENCES, RISK_LEVELS } from "../lib/constants";
-import { formatDateTime, formatDuration } from "../lib/format";
+import { formatCost, formatDateTime, formatDuration, formatRate } from "../lib/format";
 import { formatLabel, longRange, reportPeriod } from "../lib/period";
 import * as api from "../services/api";
 import { BUILT_IN_LABEL } from "../store/useTemplatesStore";
-import type { RecentReport, ReportVersionDetails } from "../types";
+import type { ExchangeRate, RecentReport, ReportDetails, ReportVersionDetails } from "../types";
 import { Alert } from "./ui/Alert";
 import { Field } from "./ui/Field";
 import { Modal } from "./ui/Modal";
 import { LoadingBlock } from "./ui/Spinner";
 
 const number = new Intl.NumberFormat("es-CO");
-const usd = new Intl.NumberFormat("es-CO", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
 
 type Item = [label: string, value: ReactNode];
 
@@ -39,7 +38,7 @@ function templateName(template: ReportVersionDetails["template"]): string {
   return `${template.name ?? "Plantilla de Word"}${template.deleted ? " (ya eliminada)" : ""}`;
 }
 
-function VersionDetails({ version }: { version: ReportVersionDetails }) {
+function VersionDetails({ version, rate }: { version: ReportVersionDetails; rate: ExchangeRate | null }) {
   const { run } = version;
   const llm = run?.llm;
   const request = run?.request;
@@ -62,7 +61,7 @@ function VersionDetails({ version }: { version: ReportVersionDetails }) {
             ["Respaldo", llm.fallback_used ? `Sí, el primero no respondió${llm.fallback_reason ? `: ${llm.fallback_reason.toLowerCase()}` : ""}` : null],
             ["Tokens", llm.input_tokens || llm.output_tokens ? `${number.format(llm.input_tokens ?? 0)} de entrada, ${number.format(llm.output_tokens ?? 0)} de salida` : null],
             ["Tiempo de la IA", llm.latency_ms ? formatDuration(llm.latency_ms) : null],
-            ["Costo estimado", run.estimated_cost_usd ? usd.format(run.estimated_cost_usd) : null],
+            ["Costo estimado", run.estimated_cost_usd ? `${formatCost(run.estimated_cost_usd, rate)}${rate ? ` (${formatRate(rate)})` : ""}` : null],
           ]}
         />
       ) : (
@@ -102,14 +101,14 @@ function VersionDetails({ version }: { version: ReportVersionDetails }) {
 
 /** With what a report was generated: AI, template, data requested. One version at a time. */
 export function ReportDetailsDialog({ report, onClose }: { report: RecentReport; onClose: () => void }) {
-  const [versions, setVersions] = useState<ReportVersionDetails[] | null>(null);
+  const [details, setDetails] = useState<ReportDetails | null>(null);
   const [selected, setSelected] = useState(report.version);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     api.getReportDetails(report.report_id).then(
-      (details) => !cancelled && setVersions(details.versions),
+      (result) => !cancelled && setDetails(result),
       (err) => !cancelled && setError(err instanceof Error ? err.message : "No se pudieron cargar los detalles."),
     );
     return () => {
@@ -117,6 +116,7 @@ export function ReportDetailsDialog({ report, onClose }: { report: RecentReport;
     };
   }, [report.report_id]);
 
+  const versions = details?.versions;
   const version = versions?.find((v) => v.version === selected) ?? versions?.[0];
   return (
     <Modal title="Detalles del informe" description={report.company || report.title} onClose={onClose}>
@@ -139,7 +139,7 @@ export function ReportDetailsDialog({ report, onClose }: { report: RecentReport;
               )}
             </Field>
           )}
-          <VersionDetails version={version} />
+          <VersionDetails version={version} rate={details!.exchange_rate} />
         </>
       )}
     </Modal>
