@@ -52,7 +52,7 @@ chain-of-thought reasons stored alongside the score.
 Results land in `evals/trulens_eval.sqlite` (gitignored) and a timestamped
 `evals/results_*.csv`. Re-run after changing the narrative prompt
 (`SYSTEM_PROMPT` / `ReportNarrative` in
-`app/agents/nodes/generate_report_spec.py`) to check the change didn't
+`app/services/report/narrative.py`) to check the change didn't
 quietly make the model less grounded.
 
 ### A note on what this caught
@@ -60,7 +60,7 @@ quietly make the model less grounded.
 While wiring this up, the eval surfaced two real bugs unrelated to TruLens
 itself, both fixed in this same pass:
 
-1. `ReportNarrative.highlighted_activities` / `.recommendations` occasionally
+1. `ReportNarrative.recommendations` (and a list field since removed) occasionally
    arrived as a bare string instead of a list from Anthropic's tool-calling
    output (intermittent, not reliably reproducible) — the whole report
    generation failed on it. Fixed with a `field_validator` that coerces a

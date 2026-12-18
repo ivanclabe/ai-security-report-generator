@@ -13,6 +13,7 @@ emits for chat -- one frontend rendering path for both modalities.
 from collections.abc import AsyncIterator
 from typing import Any
 
+from app.services.report import word_templates
 from app.services.report.analysis import analyze
 from app.services.report.collection import CompanyNotFoundError, collect
 from app.services.report.document import (
@@ -49,6 +50,11 @@ def validate_request(request: ReportRequest) -> list[str]:
             get_template(request.report_type)
         except ValueError as exc:
             errors.append(str(exc))
+    if request.template is not None:
+        try:
+            word_templates.path_for(request.template)
+        except word_templates.TemplateNotFound:
+            errors.append("La plantilla elegida ya no está disponible. Elige otra en el formulario.")
     if request.format not in SUPPORTED_FORMATS:
         errors.append(f"Formato '{request.format}' no soportado -- usa uno de: {', '.join(SUPPORTED_FORMATS)}.")
     return errors
@@ -94,7 +100,13 @@ async def run_deterministic(request: ReportRequest, *, conversation_id: str) -> 
 
     yield {"event": "progress", "node": "generate_document", "message": STATUS_MESSAGES["generate_document"]}
     try:
-        document_path = render(spec, conversation_id, format=request.format)
+        document_path = render(
+            spec, conversation_id, format=request.format, template=word_templates.path_for(request.template)
+        )
+    except word_templates.TemplateNotFound:
+        yield {"event": "result", "status": "error", "company": collection_result.company,
+               "errors": ["La plantilla elegida se eliminó mientras se generaba el informe. Elige otra."]}
+        return
     except DocumentGenerationError as exc:
         yield {"event": "result", "status": "error", "errors": [str(exc)], "company": collection_result.company}
         return

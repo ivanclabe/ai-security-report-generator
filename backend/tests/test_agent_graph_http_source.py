@@ -32,14 +32,6 @@ class _FakeChatModel:
 
 def _make_narrative(recommendations: list[KeyFinding]) -> ReportNarrative:
     return ReportNarrative(
-        objective="Evaluar la postura de seguridad de julio 2026.",
-        inventory_summary="Inventario estable.",
-        siem_summary="Actividad SIEM normal.",
-        network_summary="Actividad de red normal.",
-        email_summary="Actividad de correo normal.",
-        threat_intel_summary="Sin actividad destacada.",
-        compromise_indicators_summary="Sin indicadores destacados.",
-        highlighted_activities=["Sin novedades destacadas."],
         recommendations=recommendations,
     )
 

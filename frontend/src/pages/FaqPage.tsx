@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { FAQ } from "../content/faq";
 import { IconArrowRight, IconChevronDown, IconHelp, IconSearch } from "../components/icons";
 import { EmptyState } from "../components/ui/EmptyState";
-import { Page, PageHeader } from "../components/ui/PageHeader";
+import { HelpPage } from "../layout/SectionPage";
 
 const normalize = (text: string) =>
   text
@@ -30,10 +30,9 @@ export function FaqPage() {
   const count = results.reduce((n, c) => n + c.items.length, 0);
 
   return (
-    <Page width="narrow">
-      <PageHeader eyebrow="Ayuda" title="Preguntas frecuentes" description="Respuestas rápidas sobre el uso de la plataforma." />
-
-      <div className="sticky top-0 z-10 -mx-1 mb-5 space-y-3 bg-canvas/95 px-1 pb-3 pt-1 backdrop-blur">
+    <HelpPage>
+      <div className="max-w-3xl">
+      <div className="sticky top-0 z-10 -mx-1 mb-5 space-y-3 bg-surface px-1 pb-3 pt-1">
         <label className="relative block">
           <span className="sr-only">Buscar en las preguntas frecuentes</span>
           <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
@@ -80,10 +79,10 @@ export function FaqPage() {
         <div className="space-y-8">
           {results.map((c) => (
             <section key={c.id} aria-labelledby={`faq-${c.id}`}>
-              <h2 id={`faq-${c.id}`} className="mb-3 text-xs font-semibold uppercase tracking-wider text-fg-subtle">
+              <h2 id={`faq-${c.id}`} className="mb-3 text-sm font-semibold text-fg">
                 {c.title}
               </h2>
-              <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface shadow-card">
+              <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
                 {c.items.map((item) => (
                   <details key={item.q} className="group" open={!!query.trim()}>
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-medium text-fg hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
@@ -106,6 +105,7 @@ export function FaqPage() {
           ))}
         </div>
       )}
-    </Page>
+      </div>
+    </HelpPage>
   );
 }

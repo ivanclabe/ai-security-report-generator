@@ -28,12 +28,12 @@ export function Field({
       </label>
       {children({ id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })}
       {hint && !error && (
-        <p id={hintId} className="mt-1.5 text-xs text-fg-subtle">
+        <p id={hintId} className="mt-1.5 text-[13px] text-fg-subtle">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="mt-1.5 text-xs font-medium text-danger">
+        <p id={errorId} className="mt-1.5 text-[13px] font-medium text-danger">
           {error}
         </p>
       )}
@@ -61,7 +61,7 @@ export function Switch({
         <label htmlFor={id} className="text-sm font-medium text-fg">
           {label}
         </label>
-        {description && <p className="mt-0.5 text-xs text-fg-subtle">{description}</p>}
+        {description && <p className="mt-0.5 text-[13px] text-fg-subtle">{description}</p>}
       </div>
       <button
         id={id}

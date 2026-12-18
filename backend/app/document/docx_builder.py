@@ -23,14 +23,16 @@ from pathlib import Path
 
 from docx import Document
 from docx.enum.section import WD_SECTION
-from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_TAB_ALIGNMENT, WD_TAB_LEADER
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
+from docx.table import _Cell
 
 from app.document import report_art
 from app.document.font_embedding import embed_font
+from app.document.look import current_look
 from app.schemas.report_spec import (
     AlertBoxBlock,
     BulletsBlock,
@@ -85,7 +87,7 @@ def resolve_logo_path(logo_key: str | None) -> Path | None:
     return DEFAULT_LOGO_PATH if DEFAULT_LOGO_PATH.exists() else None
 
 
-def _company_logo(logo_key: str | None) -> Path | None:
+def company_logo(logo_key: str | None) -> Path | None:
     """The CLIENT's own logo for the cover, or None (never the provider's logo in its place)."""
     path = resolve_logo_path(logo_key)
     return path if path and path != DEFAULT_LOGO_PATH else None
@@ -126,7 +128,7 @@ def _shade(cell, hex_color: str) -> None:
     shd = OxmlElement("w:shd")
     shd.set(qn("w:val"), "clear")
     shd.set(qn("w:color"), "auto")
-    shd.set(qn("w:fill"), hex_color)
+    shd.set(qn("w:fill"), current_look.get().hex(hex_color))
     _put(cell._tc.get_or_add_tcPr(), shd, _TCPR_ORDER)
 
 
@@ -153,7 +155,8 @@ def _widths(table, widths: list[float]) -> None:
 
 def _font(run, *, name: str | None = None, size: float | None = None, bold: bool | None = None,
           color: RGBColor | None = None, italic: bool | None = None) -> None:
-    if name:
+    look = current_look.get()
+    if name and not look.from_template:
         run.font.name = name
         r_pr = run._r.get_or_add_rPr()
         fonts = r_pr.find(qn("w:rFonts"))
@@ -168,8 +171,13 @@ def _font(run, *, name: str | None = None, size: float | None = None, bold: bool
         run.bold = bold
     if italic is not None:
         run.italic = italic
-    if color is not None:
-        run.font.color.rgb = color
+    if color is not None and not (look.from_template and color == TEXT):
+        run.font.color.rgb = _rgb(look.hex(str(color)))
+
+
+def _body_size() -> float | None:
+    """Running text: the report's own size, or whatever the user's template says."""
+    return None if current_look.get().from_template else 11
 
 
 def _cell_text(cell, text: str, *, bold=False, color: RGBColor | None = None, size: float = 10.5,
@@ -246,7 +254,7 @@ def _bookmark(paragraph, name: str) -> None:
     start.set(qn("w:name"), name)
     end = OxmlElement("w:bookmarkEnd")
     end.set(qn("w:id"), str(_bookmark_id[0]))
-    paragraph._p.insert(0, start)
+    paragraph._p.insert(0 if paragraph._p.pPr is None else 1, start)  # pPr must stay first
     paragraph._p.append(end)
 
 
@@ -261,7 +269,9 @@ def _picture(container, png: bytes, width_in: float, *, align=WD_ALIGN_PARAGRAPH
     if bleed:
         paragraph.paragraph_format.left_indent = Inches(-MARGIN_SIDE)
         paragraph.paragraph_format.right_indent = Inches(-MARGIN_SIDE)
-    paragraph.add_run().add_picture(io.BytesIO(png), width=Inches(width_in))
+    picture = paragraph.add_run().add_picture(io.BytesIO(png), width=Inches(width_in))
+    for side in ("distT", "distB", "distL", "distR"):  # left out, LibreOffice assumes a margin and shifts it
+        picture._inline.set(side, "0")
     return paragraph
 
 
@@ -298,32 +308,35 @@ def _style_document(document: Document) -> None:
     section.footer_distance = Inches(0.35)
 
 
-def _footer_box(footer, spec: ReportSpecification) -> None:
-    """The client template's control box: CÓDIGO/PÁGINA, value row (page x de y),
-    VERSIÓN/FECHA, value row, classification across both columns."""
+def draw_control_box(footer, spec: ReportSpecification) -> None:
+    """The client template's control box, below whatever the footer already has: CÓDIGO/PÁGINA,
+    value row (page x de y), VERSIÓN/FECHA, value row, classification across both columns."""
     dc = spec.document_control
-    for paragraph in footer.paragraphs:
-        paragraph.text = ""
     table = footer.add_table(rows=5, cols=2, width=Inches(2.55))
     table.style = "Table Grid"
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
-    rows = [("CÓDIGO", "PÁGINA", True), (dc.codigo_documento, None, False), ("VERSIÓN", "FECHA", True),
-            (dc.version_plantilla, dc.fecha_plantilla, False)]
-    for i, (left, right, bold) in enumerate(rows):
-        cells = table.rows[i].cells
-        _cell_text(cells[0], left, bold=bold, size=7.5 if bold else 7, align="center", font="Calibri")
-        if right is None:
-            cells[1].text = ""
-            paragraph = cells[1].paragraphs[0]
-            paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            paragraph.paragraph_format.space_after = Pt(0)
+    table.rows[4].cells[0].merge(table.rows[4].cells[1])
+
+    def write(row: int, col: int, text: str | None, bold: bool) -> None:
+        cell = table.cell(row, col)
+        cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+        paragraph = cell.paragraphs[0]
+        paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        spacing = paragraph.paragraph_format
+        spacing.space_before = spacing.space_after = Pt(1.5)
+        spacing.line_spacing = 1.0  # the body's wider spacing pushes the text against the border
+        if text is None:
             _add_field(paragraph, "PAGE", size=7, placeholder="1")
             _font(paragraph.add_run(" de "), size=7)
             _add_field(paragraph, "NUMPAGES", size=7, placeholder="1")
         else:
-            _cell_text(cells[1], right, bold=bold, size=7.5 if bold else 7, align="center", font="Calibri")
-    merged = table.rows[4].cells[0].merge(table.rows[4].cells[1])
-    _cell_text(merged, dc.clasificacion, bold=True, size=7.5, align="center", font="Calibri")
+            _font(paragraph.add_run(text), name="Calibri", size=7.5 if bold else 7, bold=bold)
+
+    for row, (left, right, bold) in enumerate([("CÓDIGO", "PÁGINA", True), (dc.codigo_documento, None, False),
+                                               ("VERSIÓN", "FECHA", True), (dc.version_plantilla, dc.fecha_plantilla, False)]):
+        write(row, 0, left, bold)
+        write(row, 1, right, bold)
+    write(4, 0, dc.clasificacion, True)
     _widths(table, [1.27, 1.27])
 
 
@@ -350,7 +363,7 @@ def _cover(document: Document, spec: ReportSpecification) -> None:
         paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
         paragraph.paragraph_format.space_after = Pt(0)
         _font(paragraph.add_run(line), name=HEADING_FONT, size=27, bold=True, color=DARK_GREEN)
-    logo = _company_logo(spec.company_logo)
+    logo = company_logo(spec.company_logo)
     if logo:
         _picture(document, logo.read_bytes(), 2.6)
     else:
@@ -360,13 +373,13 @@ def _cover(document: Document, spec: ReportSpecification) -> None:
         _font(paragraph.add_run(spec.company), name=HEADING_FONT, size=24, color=RGBColor(0x4D, 0x4D, 0x4D))
     period = document.add_paragraph()
     period.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    _font(period.add_run(_period_text(spec)), name="Calibri", size=13, color=TEXT)
+    _font(period.add_run(period_text(spec)), name="Calibri", size=13, color=TEXT)
     art = _picture(document, report_art.cover_art(PAGE_WIDTH, 4.7), PAGE_WIDTH, bleed=True)
     art.paragraph_format.space_before = Pt(10)
     art.add_run().add_break(WD_BREAK.PAGE)
 
 
-def _period_text(spec: ReportSpecification) -> str:
+def period_text(spec: ReportSpecification) -> str:
     from datetime import date
 
     from app.services.report.csoc_facts import spanish_date
@@ -398,29 +411,38 @@ def _table_of_contents(document: Document, spec: ReportSpecification) -> None:
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
     _font(paragraph.add_run("Tabla de Contenido"), name=HEADING_FONT, size=44, bold=True, color=DARK_GREEN)
 
-    first = True
-    for number, title, level in _toc_entries(spec):
-        entry = right.paragraphs[0] if first else right.add_paragraph()
-        first = False
+    _toc_lines(right, spec, CONTENT_WIDTH - 1.25)
+    # no break here: the document-control page starts with "page break before", which never
+    # produces a blank page when the index table already fills this one
+
+
+def _toc_lines(container, spec: ReportSpecification, width: float) -> None:
+    """One line per chapter, its page number at `width` inches."""
+    for index, (number, title, level) in enumerate(_toc_entries(spec)):
+        # a table cell already comes with its first paragraph
+        entry = container.paragraphs[0] if index == 0 and isinstance(container, _Cell) else container.add_paragraph()
         fmt = entry.paragraph_format
         fmt.space_after = Pt(5 if level == 1 else 3)
         fmt.space_before = Pt(6 if level == 1 else 0)
         fmt.left_indent = Inches(0.25 if level == 1 else 0.65)
-        fmt.tab_stops.add_tab_stop(Inches(CONTENT_WIDTH - 1.25), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS)
+        fmt.tab_stops.add_tab_stop(Inches(width), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS)
         label = f"{number}.\t{title}" if level == 1 else f"{number} {title}"
         if level == 1:
             fmt.tab_stops.add_tab_stop(Inches(0.75))
         _font(entry.add_run(label), name=HEADING_FONT, size=10.5 if level == 1 else 9.5, bold=True, color=TEXT)
         _font(entry.add_run("\t"), size=10)
         _add_field(entry, f"PAGEREF {_bookmark_name(number)} \\h", size=10, placeholder="1")
-    # no break here: the document-control page starts with "page break before", which never
-    # produces a blank page when the index table already fills this one
 
 
 def _document_control(document: Document, spec: ReportSpecification) -> None:
-    dc = spec.document_control
     for i in range(14):
         document.add_paragraph().paragraph_format.page_break_before = i == 0
+    _control_table(document, spec)
+    document.add_page_break()
+
+
+def _control_table(document: Document, spec: ReportSpecification) -> None:
+    dc = spec.document_control
     table = document.add_table(rows=6, cols=4)
     table.style = "Table Grid"
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -451,17 +473,27 @@ def _document_control(document: Document, spec: ReportSpecification) -> None:
             _add_field(paragraph, "NUMPAGES", size=10.5, bold=True, placeholder="1")
         else:
             _cell_text(cells[3], value2, align="center", size=10.5)
-    _widths(table, [1.3, 2.4, 1.35, 1.25])
+    if current_look.get().from_template:
+        _cell_margins(table, 50, 80)  # the built-in design gets this air from its line spacing
+    _widths(table, [w * current_look.get().width / CONTENT_WIDTH for w in (1.3, 2.4, 1.35, 1.25)])
     note = document.add_paragraph()
     note.paragraph_format.space_before = Pt(10)
     _font(note.add_run(dc.nota), size=9, italic=True, color=MUTED)
-    document.add_page_break()
+
+
+def _no_list_number(paragraph) -> None:
+    """The report writes its own chapter numbers: a template whose heading style numbers itself
+    would print them twice."""
+    num_pr = paragraph._p.get_or_add_pPr().get_or_add_numPr()
+    num_pr.get_or_add_numId().val = 0
 
 
 def _heading(container, text: str, level: int, number: str, *, align=None):
     paragraph = container.add_paragraph(style="Heading 1" if level == 1 else "Heading 2")
     if align is not None:
         paragraph.alignment = align
+    if current_look.get().from_template:
+        _no_list_number(paragraph)
     _font(paragraph.add_run(text), name=HEADING_FONT)
     _bookmark(paragraph, _bookmark_name(number))
     return paragraph
@@ -484,6 +516,10 @@ def _objective_and_services(document: Document, spec: ReportSpecification) -> No
 
     document.add_paragraph()
     _heading(document, "2. SERVICIOS", 1, "2", align=WD_ALIGN_PARAGRAPH.RIGHT)
+    _services_chapter(document, spec)
+
+
+def _services_chapter(document: Document, spec: ReportSpecification) -> None:
     if spec.services:
         from datetime import date
 
@@ -493,9 +529,16 @@ def _objective_and_services(document: Document, spec: ReportSpecification) -> No
         phrase = f"de {label}" if not label.startswith("del") else label
         _paragraph(document, f"A continuación, se listan los servicios administrados por el SOC INVOTECSA durante el "
                              f"período {phrase}, según las alarmas registradas en las fuentes de datos:")
-        _picture(document, report_art.service_tiles(tuple(spec.services)), min(CONTENT_WIDTH, 1.6 * len(spec.services)))
+        _services(document, spec.services)
     else:
         _notice(document, NO_EVIDENCE)
+
+
+def _services(container, services: list[str]) -> None:
+    if current_look.get().from_template:
+        _bullets(container, services)  # the tiles are Invotecsa's artwork: a template has its own
+    else:
+        _picture(container, report_art.service_tiles(tuple(services)), min(CONTENT_WIDTH, 1.6 * len(services)))
 
 
 # ---- blocks -------------------------------------------------------------------------------------------
@@ -506,12 +549,12 @@ def _paragraph(container, text: str, bold_terms: list[str] | None = None) -> Non
     paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     terms = [t for t in (bold_terms or []) if t and t in text]
     if not terms:
-        _font(paragraph.add_run(text), size=11)
+        _font(paragraph.add_run(text), size=_body_size())
         return
     pattern = "(" + "|".join(re.escape(t) for t in terms) + ")"
     for part in re.split(pattern, text):
         if part:
-            _font(paragraph.add_run(part), size=11, bold=part in terms)
+            _font(paragraph.add_run(part), size=_body_size(), bold=part in terms)
 
 
 def _notice(container, text: str) -> None:
@@ -531,7 +574,7 @@ def _bullets(container, items: list[str]) -> None:
     for item in items:
         paragraph = container.add_paragraph(style="List Bullet")
         paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        _font(paragraph.add_run(item), size=11)
+        _font(paragraph.add_run(item), size=_body_size())
 
 
 def _table(container, block: TableBlock, *, width: float | None = None):
@@ -566,7 +609,7 @@ def _table(container, block: TableBlock, *, width: float | None = None):
                 spans_above[col] = cell_spec.colspan == 1
             col += cell_spec.colspan
     _cell_margins(table, 35, 80)
-    available = width or CONTENT_WIDTH
+    available = width or current_look.get().width
     widths = list(block.widths) if block.widths and len(block.widths) == columns else [available / columns] * columns
     if sum(widths) > available:
         widths = [w * available / sum(widths) for w in widths]
@@ -580,10 +623,10 @@ def _table(container, block: TableBlock, *, width: float | None = None):
 def _chart(container, block: ChartBlock) -> None:
     png = report_art.chart(
         block.chart, block.title, block.categories,
-        [{"name": s.name, "values": s.values, "color": s.color} for s in block.series],
+        [{"name": s.name, "values": s.values, "color": current_look.get().hex(s.color)} for s in block.series],
         width=block.width_inches, height=block.height_inches, x_label=block.x_label, y_label=block.y_label,
     )
-    _picture(container, png, min(block.width_inches, CONTENT_WIDTH))
+    _picture(container, png, min(block.width_inches, current_look.get().width))
 
 
 def _cell_margins(table, vertical: int, horizontal: int) -> None:
@@ -598,11 +641,12 @@ def _cell_margins(table, vertical: int, horizontal: int) -> None:
 
 
 def _alert_box(container, block: AlertBoxBlock) -> None:
+    width = current_look.get().width
     box = container.add_table(rows=4, cols=1)
     box.style = "Table Grid"
     _cell_margins(box, 60, 100)
     box.alignment = WD_TABLE_ALIGNMENT.CENTER
-    _widths(box, [CONTENT_WIDTH])
+    _widths(box, [width])
     title = box.rows[0].cells[0]
     _cell_text(title, block.alarm_number, bold=True, color=WHITE, align="center", font="Calibri", size=11)
     _shade(title, HEADER_FILL)
@@ -628,7 +672,7 @@ def _alert_box(container, block: AlertBoxBlock) -> None:
                        color=WHITE if risk else None)
             if risk:
                 _shade(cells[j * 2 + 1], RISK_FILL[risk])
-    _widths(info, [0.95, 1.2, 0.95, 1.2, 0.95, 1.05])
+    _widths(info, [w * width / CONTENT_WIDTH for w in (0.95, 1.2, 0.95, 1.2, 0.95, 1.05)])
     if block.recommendation:
         paragraph = info_cell.add_paragraph()
         paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
@@ -653,16 +697,17 @@ def _alert_box(container, block: AlertBoxBlock) -> None:
 
 
 def _side_by_side(container, block: SideBySideBlock) -> None:
+    width = current_look.get().width
     outer = container.add_table(rows=2, cols=2)
     outer.style = "Table Grid"
     outer.alignment = WD_TABLE_ALIGNMENT.CENTER
     for i, title in enumerate(block.titles):
         _cell_text(outer.rows[0].cells[i], title, color=WHITE, align="center", font="Calibri", size=11)
         _shade(outer.rows[0].cells[i], HEADER_FILL)
-    _widths(outer, [CONTENT_WIDTH / 2, CONTENT_WIDTH / 2])
+    _widths(outer, [width / 2, width / 2])
     for cell, table_block in ((outer.rows[1].cells[0], block.left), (outer.rows[1].cells[1], block.right)):
         cell.paragraphs[0].paragraph_format.space_after = Pt(2)
-        _table(cell, table_block, width=CONTENT_WIDTH / 2 - 0.25)
+        _table(cell, table_block, width=width / 2 - 0.25)
     container.add_paragraph()
 
 
@@ -688,7 +733,7 @@ def _render_blocks(container, blocks) -> None:
         elif isinstance(block, AlertBoxBlock):
             _alert_box(container, block)
         elif isinstance(block, ServiceTilesBlock):
-            _picture(container, report_art.service_tiles(tuple(block.services)), CONTENT_WIDTH)
+            _services(container, block.services)
         elif isinstance(block, SideBySideBlock):
             _side_by_side(container, block)
 
@@ -748,13 +793,34 @@ def _recommendations(document: Document, spec: ReportSpecification) -> None:
     for finding in spec.recommendations:
         paragraph = document.add_paragraph(style="List Bullet")
         paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        _font(paragraph.add_run(finding.statement), size=11)
+        _font(paragraph.add_run(finding.statement), size=_body_size())
         if finding.evidence and finding.evidence.source_alarm_numbers:
             _font(paragraph.add_run(f" (Evidencia: {', '.join(finding.evidence.source_alarm_numbers)})"), size=9.5,
                   italic=True, color=MUTED)
 
 
-def _update_fields_on_open(document: Document) -> None:
+def draw_chapters(document: Document, spec: ReportSpecification) -> None:
+    """Chapters 1 to 11 without the built-in artwork, for a document that brings its own look."""
+    _heading(document, "1. OBJETIVO", 1, "1")
+    _paragraph(document, spec.objective)
+    _heading(document, "2. SERVICIOS", 1, "2")
+    _services_chapter(document, spec)
+    for section in spec.sections:
+        _render_section(document, section)
+    _recommendations(document, spec)
+
+
+def draw_index(document: Document, spec: ReportSpecification) -> None:
+    _toc_lines(document, spec, current_look.get().width)
+
+
+def draw_document_control(document: Document, spec: ReportSpecification) -> None:
+    _control_table(document, spec)
+
+
+def update_fields_on_open(document: Document) -> None:
+    if document.settings.element.find(qn("w:updateFields")) is not None:
+        return
     element = OxmlElement("w:updateFields")
     element.set(qn("w:val"), "true")
     document.settings.element.append(element)
@@ -767,7 +833,7 @@ def build_document(spec: ReportSpecification, output_path: Path) -> Path:
     # Front matter: no header band; the cover has neither header nor footer.
     front = document.sections[0]
     front.different_first_page_header_footer = True
-    _footer_box(front.footer, spec)
+    draw_control_box(front.footer, spec)
     _cover(document, spec)
     _table_of_contents(document, spec)
     _document_control(document, spec)
@@ -784,7 +850,7 @@ def build_document(spec: ReportSpecification, output_path: Path) -> Path:
         _render_section(document, section)
     _recommendations(document, spec)
 
-    _update_fields_on_open(document)
+    update_fields_on_open(document)
     embed_font(document, HEADING_FONT, {"regular": "Poppins-Medium.ttf", "bold": "Poppins-Bold.ttf"})
     output_path.parent.mkdir(parents=True, exist_ok=True)
     document.save(str(output_path))

@@ -1,33 +1,113 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { usePopover } from "../hooks/usePopover";
+import { formatDateTime } from "../lib/format";
+import { groupConversations, matchesSearch } from "../lib/conversations";
+import { conversationLabel } from "../lib/period";
 import { useConversationStore } from "../store/useConversationStore";
 import { toast } from "../store/useToastStore";
-import { IconEdit, IconMessage, IconPin, IconPlus, IconSearch, IconTrash } from "./icons";
+import type { ConversationSummary } from "../types";
+import { IconEdit, IconMore, IconPin, IconPlus, IconSearch, IconTrash, IconX } from "./icons";
 import { Button } from "./ui/Button";
 import { Modal } from "./ui/Modal";
+import { Spinner } from "./ui/Spinner";
 
-export function ConversationList({ onSelect }: { onSelect?: () => void }) {
+const report = (err: unknown, fallback: string) => toast(err instanceof Error ? err.message : fallback, "error");
+
+function RowMenu({ name, pinned, onPin, onRename, onDelete }: {
+  name: string;
+  pinned: boolean;
+  onPin: () => void;
+  onRename: () => void;
+  onDelete: () => void;
+}) {
+  const { open, setOpen, ref } = usePopover();
+  const [upwards, setUpwards] = useState(false);
+  const item = "flex h-10 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm hover:bg-surface-2 max-md:h-11";
+  const choose = (action: () => void) => () => {
+    setOpen(false);
+    action();
+  };
+  return (
+    <div ref={ref} className={`relative shrink-0 ${open ? "z-20" : ""}`}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={`Opciones de «${name}»`}
+        onClick={(e) => {
+          // near the end of the list there is no room below
+          const list = e.currentTarget.closest("nav")?.getBoundingClientRect();
+          setUpwards(!!list && e.currentTarget.getBoundingClientRect().bottom + 150 > list.bottom);
+          setOpen(!open);
+        }}
+        className={`mr-1 flex h-8 w-8 items-center justify-center rounded-md text-fg-muted hover:bg-surface-3 hover:text-fg focus-visible:opacity-100 group-hover:opacity-100 group-aria-[current]:opacity-100 max-md:h-11 max-md:w-11 max-md:opacity-100 ${
+          open ? "bg-surface-3 opacity-100" : "opacity-0"
+        }`}
+      >
+        <IconMore className="h-4 w-4" aria-hidden="true" />
+      </button>
+      {open && (
+        <div
+          className={`absolute right-1 w-44 rounded-lg border border-line bg-surface p-1 text-fg shadow-pop ${
+            upwards ? "bottom-full mb-1" : "top-full mt-1"
+          }`}
+        >
+          <button type="button" className={item} onClick={choose(onPin)}>
+            <IconPin className="h-4 w-4 text-fg-muted" aria-hidden="true" />
+            {pinned ? "Desanclar" : "Anclar"}
+          </button>
+          <button type="button" className={item} onClick={choose(onRename)}>
+            <IconEdit className="h-4 w-4 text-fg-muted" aria-hidden="true" />
+            Renombrar
+          </button>
+          <button type="button" className={`${item} text-danger`} onClick={choose(onDelete)}>
+            <IconTrash className="h-4 w-4" aria-hidden="true" />
+            Eliminar
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RenameInput({ title, onDone }: { title: string; onDone: (title: string | null) => void }) {
+  const [value, setValue] = useState(title);
+  const done = useRef(false); // leaving the field also fires on Enter and Escape
+  const finish = (result: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(result);
+  };
+  return (
+    <input
+      autoFocus
+      aria-label="Nuevo título"
+      value={value}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={() => finish(value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") finish(value);
+        if (e.key === "Escape") finish(null);
+      }}
+      className="field-input m-1 h-9 min-h-0 min-w-0 flex-1"
+    />
+  );
+}
+
+export function ConversationList({ onClose }: { onClose: () => void }) {
   const conversations = useConversationStore((s) => s.conversations);
+  const listStatus = useConversationStore((s) => s.listStatus);
   const activeId = useConversationStore((s) => s.activeConversationId);
-  const selectConversation = useConversationStore((s) => s.selectConversation);
-  const startNewConversation = useConversationStore((s) => s.startNewConversation);
-  const renameConversation = useConversationStore((s) => s.renameConversation);
-  const deleteConversation = useConversationStore((s) => s.deleteConversation);
-  const togglePinConversation = useConversationStore((s) => s.togglePinConversation);
+  const turns = useConversationStore((s) => s.turns);
+  const { loadConversations, selectConversation, startNewConversation, renameConversation, deleteConversation, togglePinConversation } =
+    useConversationStore.getState();
 
   const [filter, setFilter] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingTitle, setEditingTitle] = useState("");
-  const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string | null } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ConversationSummary | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const visible = conversations.filter((c) =>
-    (c.title || "Conversación sin título").toLowerCase().includes(filter.trim().toLowerCase()),
-  );
-
-  async function commitEditing() {
-    if (editingId) await renameConversation(editingId, editingTitle);
-    setEditingId(null);
-  }
+  const groups = groupConversations(conversations.filter((c) => matchesSearch(c, filter)));
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -36,110 +116,134 @@ export function ConversationList({ onSelect }: { onSelect?: () => void }) {
       await deleteConversation(pendingDelete.id);
       toast("Conversación eliminada.");
     } catch (err) {
-      toast(err instanceof Error ? err.message : "No se pudo eliminar.", "error");
+      report(err, "No se pudo eliminar.");
     } finally {
       setIsDeleting(false);
       setPendingDelete(null);
     }
   }
 
+  function row(c: ConversationSummary) {
+    const label = conversationLabel(c.title);
+    // without a name or a period of its own, the date is what tells one from another
+    const detail = label.detail ?? (c.title ? null : formatDateTime(c.created_at));
+    const active = c.id === activeId;
+    return (
+      <li
+        key={c.id}
+        aria-current={active ? "true" : undefined}
+        className={`group flex items-center rounded-lg ${active ? "bg-surface-2" : "hover:bg-surface-2"}`}
+      >
+        {editingId === c.id ? (
+          <RenameInput
+            title={c.title ?? ""}
+            onDone={(title) => {
+              setEditingId(null);
+              if (title !== null && title.trim() !== (c.title ?? "")) {
+                renameConversation(c.id, title).catch((err) => report(err, "No se pudo renombrar."));
+              }
+            }}
+          />
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                selectConversation(c.id).catch(() => {}); // the conversation itself says it, with a retry
+                onClose();
+              }}
+              title={`${c.title || "Conversación sin título"}\n${formatDateTime(c.created_at)}`}
+              className="min-w-0 flex-1 rounded-lg px-3 py-2 text-left max-md:py-2.5"
+            >
+              <span className={`text-sm text-fg ${detail ? "block truncate" : "line-clamp-2"} ${active ? "font-semibold" : "font-medium"}`}>
+                {label.name}
+              </span>
+              {detail && <span className="block truncate text-[13px] text-fg-muted">{detail}</span>}
+            </button>
+            {turns[c.id] && (
+              <span className="mx-1 shrink-0" role="img" aria-label="Respondiendo">
+                <Spinner className="h-4 w-4 text-primary" />
+              </span>
+            )}
+            <RowMenu
+              name={label.name}
+              pinned={c.is_pinned}
+              onPin={() => togglePinConversation(c.id).catch((err) => report(err, "No se pudo anclar."))}
+              onRename={() => setEditingId(c.id)}
+              onDelete={() => setPendingDelete(c)}
+            />
+          </>
+        )}
+      </li>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col">
-      <div className="space-y-2 p-3">
-        <Button
-          className="w-full"
-          onClick={async () => {
-            await startNewConversation();
-            onSelect?.();
-          }}
-          icon={<IconPlus className="h-4 w-4" aria-hidden="true" />}
-        >
-          Nueva conversación
-        </Button>
-        <label className="relative block">
-          <span className="sr-only">Buscar conversaciones</span>
-          <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fg-subtle" />
-          <input
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="Buscar…"
-            className="field-input h-8 pl-8 text-xs"
-          />
-        </label>
-      </div>
-      <nav aria-label="Conversaciones" className="flex-1 overflow-y-auto px-2 pb-3">
-        {visible.length === 0 && (
-          <p className="px-3 py-6 text-center text-xs text-fg-subtle">
-            {conversations.length === 0 ? "Aún no hay conversaciones." : "Sin resultados."}
-          </p>
-        )}
-        {visible.map((c) => (
-          <div
-            key={c.id}
-            className={`group mb-0.5 flex w-full items-center rounded-lg text-sm ${
-              c.id === activeId ? "bg-primary-subtle font-medium text-primary-subtle-fg" : "text-fg-muted hover:bg-surface-2"
-            }`}
+      <div className="space-y-3 px-4 pb-2 pt-4">
+        <div className="flex items-center gap-2">
+          <h2 className="min-w-0 flex-1 truncate pl-2 text-xl font-semibold tracking-tight text-fg">
+            <span className="md:hidden">Conversaciones</span>
+            <span className="max-md:hidden">Asistente</span>
+          </h2>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              startNewConversation();
+              onClose();
+            }}
+            icon={<IconPlus className="h-4 w-4" aria-hidden="true" />}
+            aria-label="Nueva conversación"
           >
-            {editingId === c.id ? (
-              <input
-                autoFocus
-                aria-label="Nuevo título"
-                value={editingTitle}
-                onChange={(e) => setEditingTitle(e.target.value)}
-                onBlur={commitEditing}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") commitEditing();
-                  if (e.key === "Escape") setEditingId(null);
-                }}
-                className="field-input my-1 ml-2 mr-2 h-8 flex-1"
-              />
-            ) : (
-              <>
-                <button
-                  onClick={() => {
-                    selectConversation(c.id);
-                    onSelect?.();
-                  }}
-                  aria-current={c.id === activeId ? "true" : undefined}
-                  className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left"
-                >
-                  {c.is_pinned ? (
-                    <IconPin className="h-3.5 w-3.5 shrink-0 text-primary" aria-label="Anclada" />
-                  ) : (
-                    <IconMessage className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
-                  )}
-                  <span className="truncate">{c.title || "Conversación sin título"}</span>
-                </button>
-                <div className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-                  <button
-                    onClick={() => togglePinConversation(c.id)}
-                    aria-label={c.is_pinned ? "Desanclar conversación" : "Anclar conversación"}
-                    className="rounded p-1.5 text-fg-subtle hover:bg-surface-3 hover:text-fg"
-                  >
-                    <IconPin className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    onClick={() => {
-                      setEditingId(c.id);
-                      setEditingTitle(c.title ?? "");
-                    }}
-                    aria-label="Renombrar conversación"
-                    className="rounded p-1.5 text-fg-subtle hover:bg-surface-3 hover:text-fg"
-                  >
-                    <IconEdit className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    onClick={() => setPendingDelete({ id: c.id, title: c.title })}
-                    aria-label="Eliminar conversación"
-                    className="mr-1 rounded p-1.5 text-fg-subtle hover:bg-danger-subtle hover:text-danger"
-                  >
-                    <IconTrash className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </>
-            )}
+            Nueva
+          </Button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Volver a la conversación"
+            className="-mr-2 flex h-11 w-11 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-2 md:hidden"
+          >
+            <IconX className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+        {conversations.length > 0 && (
+          <label className="relative block">
+            <span className="sr-only">Buscar conversaciones</span>
+            <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" aria-hidden="true" />
+            <input
+              type="search"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder="Buscar"
+              className="field-input h-10 min-h-0 pl-9"
+            />
+          </label>
+        )}
+      </div>
+      <nav aria-label="Conversaciones" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        {listStatus === "error" ? (
+          <div className="px-3 py-6 text-center text-sm text-fg-muted">
+            <p>No se pudieron cargar las conversaciones.</p>
+            <Button size="sm" variant="secondary" className="mt-3" onClick={() => loadConversations().catch(() => {})}>
+              Reintentar
+            </Button>
           </div>
-        ))}
+        ) : groups.length === 0 ? (
+          <p className="px-3 py-6 text-center text-sm text-fg-muted">
+            {listStatus === "loading"
+              ? "Cargando…"
+              : conversations.length === 0
+                ? "Aquí quedarán tus conversaciones."
+                : `Nada coincide con «${filter.trim()}».`}
+          </p>
+        ) : (
+          groups.map(({ label, items }) => (
+            <section key={label} aria-label={label} className="pt-3">
+              <h3 className="px-3 pb-1 text-[13px] font-medium text-fg-muted">{label}</h3>
+              <ul className="space-y-0.5">{items.map(row)}</ul>
+            </section>
+          ))
+        )}
       </nav>
 
       {pendingDelete && (

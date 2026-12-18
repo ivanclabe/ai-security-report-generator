@@ -5,6 +5,15 @@ this fix, GET /api/conversations/{id} never attached report info to history.
 Fase 8 adds the rename/pin/delete CRUD tests and a golden-path system test --
 this backend had zero HTTP-level coverage before Fase 5 (ARCHITECTURE_ASSESSMENT.md),
 and rename/pin/delete specifically were still untested at this layer."""
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from app.llm.types import LLMSelection
+from app.services import llm_runtime
+from app.services.conversation_service import ConversationService
 from tests.conftest import auth_headers, parse_sse_events
 
 
@@ -147,3 +156,49 @@ def test_golden_path_generate_rename_pin_download_delete(api_client):
     delete_res = api_client.delete(f"/api/conversations/{conversation_id}", headers=headers)
     assert delete_res.status_code == 204
     assert api_client.get(f"/api/conversations/{conversation_id}", headers=headers).status_code == 404
+
+
+# ---- stopping and retrying a reply -----------------------------------------------------
+
+
+class _SlowGraph:
+    """A graph whose first step never ends: the only way out is to cancel it."""
+
+    async def astream_events(self, *_args, **_kwargs):
+        yield {"event": "on_chain_start", "name": "understand_request"}
+        await asyncio.Event().wait()
+
+
+@pytest.mark.parametrize("how", ["cancelled", "closed"])
+async def test_stopping_a_reply_closes_its_execution(fake_supabase, monkeypatch, how):
+    run = SimpleNamespace(drain_events=lambda: [], summary=lambda: {"provider": "cloud", "model": "m"})
+    monkeypatch.setattr(llm_runtime, "start_run", AsyncMock(return_value=run))
+    service = ConversationService(_SlowGraph())
+    conversation = await service.create_conversation("Prueba")
+
+    stream = service.process_message(conversation["id"], "Genera el informe", llm=LLMSelection(provider="cloud"))
+    assert (await anext(stream))["event"] == "progress"
+    if how == "cancelled":  # stopped while a step was working
+        step = asyncio.ensure_future(anext(stream))
+        await asyncio.sleep(0)
+        step.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await step
+    else:  # the connection dropped between two events
+        await stream.aclose()
+
+    [execution] = await fake_supabase.select("in_agent_executions")
+    assert execution["status"] == "error"
+    assert "detenida" in execution["error_messages"][0]
+
+
+async def test_retrying_an_unanswered_message_does_not_save_it_twice(fake_supabase, monkeypatch):
+    unavailable = AsyncMock(side_effect=asyncio.CancelledError)
+    monkeypatch.setattr(llm_runtime, "start_run", unavailable)
+    service = ConversationService(_SlowGraph())
+    conversation = await service.create_conversation("Prueba")
+    for text in ("Genera el informe", "Genera el informe", "Otra cosa"):
+        with pytest.raises(asyncio.CancelledError):
+            await anext(service.process_message(conversation["id"], text, llm=LLMSelection(provider="cloud")))
+
+    assert [m["content"] for m in await service.list_messages(conversation["id"])] == ["Genera el informe", "Otra cosa"]

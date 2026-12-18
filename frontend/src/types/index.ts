@@ -28,8 +28,68 @@ export interface RecentReport {
   title: string | null;
   version: number;
   format: string;
-  section_count: number;
   created_at: string;
+}
+
+/** A request made with the form that ended without a report. */
+export interface FailedRun {
+  run_id: string;
+  created_at: string;
+  /** What was asked for, as it was sent (empty values are null). */
+  request: { [K in keyof Omit<GenerateReportRequest, "llm">]?: GenerateReportRequest[K] | null };
+  error: string | null;
+}
+
+/** What a version of a report was generated with. null = it was not recorded. */
+export interface ReportVersionDetails {
+  version: number;
+  created_at: string;
+  title: string | null;
+  format: string;
+  /** null = the built-in design. */
+  template: { name: string | null; deleted: boolean } | null;
+  change_summary: string | null;
+  run: {
+    mode: "deterministic" | "conversational";
+    llm: {
+      provider: string | null;
+      vendor: string | null;
+      model: string | null;
+      requested_provider: string | null;
+      fallback_used: boolean;
+      fallback_reason: string | null;
+      input_tokens: number | null;
+      output_tokens: number | null;
+      latency_ms: number | null;
+    };
+    request: {
+      start_date: string | null;
+      end_date: string | null;
+      audience: string | null;
+      focus_categories: string[] | null;
+      risk_level_filter: string[] | null;
+      report_requirements: string | null;
+    };
+    generated_by: string | null;
+    duration_ms: number | null;
+    estimated_cost_usd: number | null;
+    system_version: string | null;
+  } | null;
+}
+
+/** The official rate (TRM) that converts costs to pesos. */
+export interface ExchangeRate {
+  cop_per_usd: number;
+  /** YYYY-MM-DD */
+  date: string;
+}
+
+export interface ReportDetails {
+  report_id: string;
+  company: string | null;
+  versions: ReportVersionDetails[];
+  /** null = it could not be read; costs are shown in dollars. */
+  exchange_rate: ExchangeRate | null;
 }
 
 export interface ProgressEvent {
@@ -59,6 +119,7 @@ export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  created_at?: string;
   report?: ReportInfo | null;
   isError?: boolean;
   errorCode?: ErrorCode;
@@ -75,14 +136,28 @@ export interface Company {
 export interface ReportTemplate {
   key: string;
   name: string;
-  description: string | null;
+  description?: string | null;
+  /** false: the built-in design. */
+  uploaded?: boolean;
+  /** false: its file is missing on the server. */
+  available?: boolean;
+}
+
+export interface UploadedTemplate extends ReportTemplate {
+  markers: string[];
+}
+
+export interface TemplateMarkers {
+  blocks: { name: string; description: string }[];
+  texts: { name: string; description: string }[];
 }
 
 export interface GenerateReportRequest {
   company: string;
   start_date: string;
   end_date: string;
-  report_type?: string;
+  /** Key of an uploaded Word template; none = the built-in design. */
+  template?: string;
   audience?: string;
   focus_categories?: string[];
   risk_level_filter?: string[];
@@ -104,6 +179,7 @@ export type ThemePreference = "light" | "dark" | "system";
 export interface UserPreferences {
   default_format: "docx" | "pdf";
   default_audience: string;
+  default_template: string; // key of an uploaded template; "" = the built-in design
   start_page: "/" | "/informes/nuevo" | "/asistente";
   density: "comfortable" | "compact";
   reduce_motion: boolean;
@@ -165,8 +241,12 @@ export interface SourceSettingsInput {
   reconcile_indicators: boolean;
 }
 
+/** The three things that must work, in order, to get data from the source. */
+export type SourceStep = "network" | "login" | "data";
+
 export interface SourceConnectionTest {
   ok: boolean;
+  failed_step: SourceStep | null;
   message: string;
   login_method: string | null;
   elapsed_seconds: number | null;
@@ -338,6 +418,8 @@ export interface LLMHealth {
   models_count: number;
   checked_at: string;
   models?: string[];
+  /** The check itself could not run, so nothing is known about the provider. */
+  unchecked?: boolean;
 }
 
 export interface LLMParams {

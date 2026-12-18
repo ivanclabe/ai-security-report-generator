@@ -16,7 +16,7 @@
   --line-strong: 194 203 198;
   --fg: 16 24 20;
   --fg-muted: 74 87 80;
-  --fg-subtle: 112 125 118;
+  --fg-subtle: 94 106 100;
   --fg-inverse: 255 255 255;
   --primary: 0 83 42;
   --primary-hover: 0 66 33;
@@ -37,10 +37,10 @@
   --info-fg: 30 64 175;
   --ring: 0 120 62;
   --shadow: 15 30 22;
-  --nav: 255 255 255;
+  --nav: 246 248 247;
   --nav-fg: 30 41 35;
-  --nav-muted: 104 118 111;
-  --nav-hover: 241 244 242;
+  --nav-muted: 74 87 80;
+  --nav-hover: 236 240 238;
   --nav-active: 228 241 233;
   --nav-active-fg: 0 77 39;
 }
@@ -56,7 +56,7 @@
   --line-strong: 56 63 76;
   --fg: 229 233 240;
   --fg-muted: 158 166 180;
-  --fg-subtle: 116 125 140;
+  --fg-subtle: 135 145 162;
   --fg-inverse: 8 10 14;
   --primary: 58 170 106;
   --primary-hover: 82 192 128;
@@ -93,10 +93,10 @@ body,
 
 /* Density preference: everything is rem-based, so the root size scales the UI. */
 html {
-  font-size: 15px;
+  font-size: 16px;
 }
 html[data-density="compact"] {
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 
 body {
@@ -121,13 +121,18 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 
 @layer components {
   .field-input {
-    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-fg shadow-sm outline-none transition-colors placeholder:text-fg-subtle hover:border-line-strong focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-subtle;
+    @apply min-h-[2.75rem] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-fg outline-none transition-colors placeholder:text-fg-subtle hover:border-fg-subtle focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-subtle;
+  }
+  select.field-input {
+    @apply appearance-none bg-no-repeat pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23788580' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
   }
   .table-base {
     @apply w-full border-collapse text-left text-sm;
   }
   .table-base th {
-    @apply border-b border-line bg-surface-2 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-fg-muted;
+    @apply border-b border-line px-3 py-2 text-xs font-normal text-fg-muted;
   }
   .table-base td {
     @apply border-b border-line px-3 py-2.5 align-top text-fg;

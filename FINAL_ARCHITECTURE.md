@@ -54,7 +54,7 @@ duplicada entre el pipeline determinístico y los nodos del grafo.
 | `answer_question` | Único nodo con tool-calling real (bucle acotado, `MAX_TOOL_ITERATIONS`); cada cita de alarma se verifica contra lo que las tools devolvieron ese turno | Fase 4, endurecido en Fase 6 |
 | `app/services/report/*` | Capa de servicios compartida entre ambos flujos — collection, analysis, specification, validation, document, execution_tracking, cost_estimation | Fase 1 (diseño) → Fase 3/4 (implementación) |
 | `pipeline.run_deterministic` | Ejecuta la misma capa de servicios en un orden fijo, sin LLM decidiendo el siguiente paso — reproducible dado el mismo input | Fase 3 |
-| `templates.py` | Registro de templates de sección (hoy un único `csoc_mensual`); el LLM nunca decide la estructura, solo redacta prosa (`ReportNarrative`) para campos puntuales | Preexistente, formalizado en Fase 1 |
+| `templates.py` | Registro de templates de sección (hoy un único `csoc_mensual`); el LLM nunca decide la estructura, solo redacta las recomendaciones (`ReportNarrative`) | Preexistente, formalizado en Fase 1 |
 | `document.py` | `python-docx` construye el `.docx` desde la `ReportSpecification` validada; conversión a PDF vía LibreOffice headless | Preexistente (docx), PDF agregado en Fase 7 |
 | `in_agent_executions` | Registro de auditoría por ejecución: modo, triggered_by, modelo, tokens, costo estimado, duración, `system_version`, errores | Fase 4 (creada) → Fase 8/9 (completada) |
 | `auth.py` | JWT de sesión única + rate limiter de login (10 intentos/5 min, en memoria) | Preexistente (JWT), rate limiter en Fase 9 |

@@ -3,7 +3,7 @@ endpoints, credentials and connection options of the alarm source.
 
 * GET /status          -- any member: is the source ready? (drives the "configure the
                           source first" guidance before generating a report)
-* GET, POST /test, PUT -- admins only.
+* GET, GET /reachability, POST /test, PUT -- admins only.
 * The password is write-only: no response contains it (GET says only whether
   one is stored). An empty password keeps the stored one.
 * Saving tests the connection first unless the admin explicitly skips it (VPN
@@ -12,10 +12,13 @@ endpoints, credentials and connection options of the alarm source.
 * Tests/saves are rate-limited: each test logs in to the source, and a service
   account behind a lockout policy must not be hammered from here.
 """
+import asyncio
 import dataclasses
 import time
 from collections import deque
 from datetime import datetime
+from typing import Literal
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -25,7 +28,7 @@ from app.config.settings import get_settings
 from app.ingestion.client import SourceClient
 from app.ingestion.config import SourceConfig
 from app.ingestion.csv_decoder import decode_alarms_csv
-from app.ingestion.errors import SourceAuthenticationError, SourceError
+from app.ingestion.errors import SourceAuthenticationError, SourceError, SourceUnreachableError
 from app.ingestion.requests import build_alarms_request
 from app.security.context import CurrentUser
 from app.services import audit
@@ -35,6 +38,7 @@ from app.services.observability import get_observability
 
 router = APIRouter(prefix="/api/source-settings", tags=["source-settings"])
 
+_REACHABILITY_TIMEOUT_SECONDS = 4
 _ATTEMPT_WINDOW_SECONDS = 300
 _ATTEMPT_LIMIT = 10
 _attempts: deque[float] = deque()
@@ -110,8 +114,15 @@ class SaveSourceSettingsIn(SourceSettingsIn):
 class ConnectionTestOut(BaseModel):
     ok: bool
     message: str
+    # the step that failed: "network" (nothing was sent) | "login" | "data"
+    failed_step: Literal["network", "login", "data"] | None = None
     login_method: str | None = None
     elapsed_seconds: float | None = None
+
+
+class ReachabilityOut(BaseModel):
+    host: str | None
+    reachable: bool
 
 
 class SaveSourceSettingsOut(BaseModel):
@@ -123,6 +134,15 @@ class SaveSourceSettingsOut(BaseModel):
 def _make_client(config: SourceConfig) -> SourceClient:
     """Seam for tests (an in-memory transport instead of the network)."""
     return SourceClient(config)
+
+
+async def _can_connect(host: str, port: int) -> bool:
+    try:
+        _, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=_REACHABILITY_TIMEOUT_SECONDS)
+    except OSError:  # includes TimeoutError and DNS failures
+        return False
+    writer.close()
+    return True
 
 
 def _encryption_ready() -> bool:
@@ -209,13 +229,17 @@ async def _test_connection(config: SourceConfig) -> ConnectionTestOut:
         )
         response = await client.fetch(request)
         decode_alarms_csv(response.content)
+    except SourceUnreachableError as exc:
+        result = ConnectionTestOut(ok=False, failed_step="network", message=str(exc))
+        if _attempts:
+            _attempts.pop()  # no credentials were sent: it does not count against the source account
     except SourceAuthenticationError as exc:
-        result = ConnectionTestOut(ok=False, message=f"La fuente rechazó el usuario o la contraseña. {exc}")
+        result = ConnectionTestOut(ok=False, failed_step="login", message=str(exc))
     except SourceError as exc:
-        result = ConnectionTestOut(ok=False, message=str(exc))
+        result = ConnectionTestOut(ok=False, failed_step="data", message=str(exc))
     else:
         elapsed = round(time.monotonic() - started, 2)
-        method = {"form": "formulario de inicio de sesión", "basic": "Basic Auth"}.get(client.last_login_method or "")
+        method = {"form": "formulario", "basic": "Basic Auth"}.get(client.last_login_method or "")
         login = f"inicio de sesión por {method}" if method else "sin inicio de sesión"
         seconds = f"{elapsed:.1f}".replace(".", ",")
         result = ConnectionTestOut(
@@ -234,7 +258,7 @@ async def _test_connection(config: SourceConfig) -> ConnectionTestOut:
         result.message,
         status="ok" if result.ok else "error",
         duration_ms=duration_ms,
-        context={"host": config.host},
+        context={"host": config.host, "failed_step": result.failed_step},
     )
     await audit.record(
         "source.connection_tested",
@@ -271,6 +295,19 @@ async def source_status(_: CurrentUser = Depends(require_user)):
 @router.get("", response_model=SourceSettingsOut)
 async def get_source_settings(_: CurrentUser = Depends(require_admin)):
     return _settings_out(await sss.current_settings())
+
+
+@router.get("/reachability", response_model=ReachabilityOut)
+async def source_reachability(_: CurrentUser = Depends(require_admin)):
+    """Is there a network path (VPN) to the saved server? Only opens a TCP connection: no request,
+    no credentials, so the page can ask as often as it needs to."""
+    config = await sss.effective_config()
+    parts = urlsplit(config.base_url)
+    if not parts.hostname:
+        return ReachabilityOut(host=None, reachable=False)
+    return ReachabilityOut(
+        host=config.host, reachable=await _can_connect(parts.hostname, parts.port or (443 if config.uses_https else 80))
+    )
 
 
 @router.post("/test", response_model=ConnectionTestOut)

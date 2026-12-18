@@ -103,14 +103,16 @@ la ejecución** (la llamada completa al grafo, o al pipeline determinístico) en
 `langchain_core.callbacks.get_usage_metadata_callback()` — un context manager que agrega
 transparentemente el `usage_metadata` de cada `AIMessage` generado dentro del bloque, sin importar
 cuántas llamadas al modelo ocurran ni en qué nodo. Verificado en vivo: un informe real reportó
-8 011 tokens de entrada / 2 623 de salida / **US$0.063378** estimados — cifra que coincide
-exactamente con la tarifa configurada ($3/$15 por millón).
+8 011 tokens de entrada / 2 623 de salida, unos **US$0.042** con la tarifa de Claude Sonnet 5
+($2/$10 por millón).
 
 **Costos — deliberadamente aproximados**: `app/services/report/cost_estimation.py` tiene una tabla
 de tarifas USD/millón de tokens por modelo, con un comentario explícito de que son una foto
 aproximada a verificar contra el pricing publicado de Anthropic antes de usarse para presupuesto
 real — nunca inventa un costo para un modelo que no reconoce (devuelve `None`, no un número
-adivinado).
+adivinado). Al leer una ejecución, el costo se recalcula con sus tokens. La app lo muestra en pesos
+colombianos con la TRM vigente (`app/services/exchange_rate.py`, datos abiertos de datos.gov.co); si no
+puede consultarla, lo muestra en dólares.
 
 ## 4. Logs
 

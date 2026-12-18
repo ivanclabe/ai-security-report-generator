@@ -18,12 +18,12 @@ export const FAQ: FaqCategory[] = [
     items: [
       {
         q: "¿Cómo genero un reporte?",
-        a: "Ve a «Generar informe», elige la empresa y el período (puedes usar los atajos «Mes anterior», «Mes actual» o «Últimos 7 días»), el tipo de informe y el formato, y pulsa «Generar informe». Verás el avance paso a paso; al terminar aparece la tarjeta de descarga. También puedes pedirlo en lenguaje natural en el Asistente.",
+        a: "En Inicio elige la empresa, el período y el formato, y pulsa «Generar informe». Para más opciones (severidad, categorías, nivel de detalle o modelo de IA) entra a «Generar informe». Un panel en la esquina muestra el avance mientras sigues usando la aplicación; al terminar, desde ahí mismo lo descargas. También puedes pedirlo en lenguaje natural en el Asistente.",
         link: { to: "/informes/nuevo", label: "Generar un informe" },
       },
       {
         q: "¿Dónde encuentro los reportes generados?",
-        a: "En «Informes» está el historial con la última versión de cada informe, tanto los del formulario como los del Asistente. Desde ahí puedes descargarlos o abrir su conversación para ajustarlos. Los cinco más recientes también aparecen en Inicio.",
+        a: "En «Informes» está el historial con la última versión de cada informe, tanto los del formulario como los del Asistente. Los más recientes van primero y puedes filtrarlos por empresa y por mes. Desde ahí los revisas, los descargas, los ajustas en el Asistente o ves en «Detalles» con qué se generaron: proveedor de IA, modelo, plantilla y filtros. Si un intento de los últimos 7 días falló, también aparece, con el motivo. Los cinco más recientes también aparecen en Inicio.",
         link: { to: "/informes", label: "Ver informes" },
       },
       {
@@ -32,8 +32,18 @@ export const FAQ: FaqCategory[] = [
       },
       {
         q: "¿Puedo obtener el informe en PDF?",
-        a: "Sí. En el formulario elige «PDF (.pdf)» como formato. Puedes dejar PDF como formato por defecto en Configuración > Preferencias de informes.",
-        link: { to: "/configuracion", label: "Abrir Configuración" },
+        a: "Sí. Elige PDF como formato al generarlo. Puedes dejarlo como formato por defecto en Preferencias.",
+        link: { to: "/configuracion", label: "Abrir Preferencias" },
+      },
+      {
+        q: "¿Puedo revisar el informe antes de descargarlo?",
+        a: "Sí. Cuando termina, pulsa «Vista previa»; en «Informes» e Inicio, pulsa «Ver». Se abre el mismo documento que vas a descargar, con todas sus páginas. Si algo no está bien, «Ajustar en el asistente» crea una versión nueva.",
+        link: { to: "/informes", label: "Ver informes" },
+      },
+      {
+        q: "¿Puedo usar mi propia plantilla de Word?",
+        a: "Sí. Un administrador la carga (.docx) al generar un informe o en Administración > Plantillas, y todo el equipo puede elegirla. El informe toma su encabezado, pie de página, estilos y colores, y añade al pie el recuadro de código, página, versión, fecha y clasificación si la plantilla no lo trae. Para decidir dónde va cada dato, escribe marcadores como {{empresa}} o {{contenido}}; hay un ejemplo para descargar al cargarla. En Preferencias eliges cuál usar por defecto.",
+        link: { to: "/configuracion", label: "Abrir Preferencias" },
       },
       {
         q: "¿Por qué el informe dice que una sección «no está disponible»?",
@@ -47,16 +57,16 @@ export const FAQ: FaqCategory[] = [
     items: [
       {
         q: "¿Cómo configuro una fuente de datos?",
-        a: "Un administrador entra a «Fuente de datos» y completa: protocolo (http/https), IP o host del servidor, ruta base, las rutas de Alertas y de Notificaciones, y el usuario y la contraseña. Luego pulsa «Probar conexión» y, si es correcta, «Guardar». Guardar vuelve a probar la conexión antes de aplicar los cambios.",
+        a: "Un administrador entra a Administración > Fuente de datos y completa el protocolo (http/https), la IP o host del servidor, la ruta base, el usuario y la contraseña. Las rutas de Alertas y de Notificaciones están en «Opciones avanzadas». Luego pulsa «Probar conexión» y, si es correcta, «Guardar cambios». Guardar vuelve a probar la conexión antes de aplicar los cambios.",
         link: { to: "/fuente-de-datos", label: "Ir a Fuente de datos" },
       },
       {
         q: "¿Qué hago si una fuente requiere usuario y contraseña?",
-        a: "Escríbelos en la sección «Autenticación» de Fuente de datos. La aplicación inicia sesión sola (incluido el formulario de login de la fuente) y mantiene la sesión. La contraseña se guarda cifrada y nunca se vuelve a mostrar: para cambiarla, escribe la nueva; si dejas el campo vacío se conserva la actual.",
+        a: "Escríbelos en la sección «Acceso» de Fuente de datos. La aplicación inicia sesión sola (incluido el formulario de login de la fuente) y mantiene la sesión. La contraseña se guarda cifrada y nunca se vuelve a mostrar: para cambiarla, escribe la nueva; si dejas el campo vacío se conserva la actual.",
       },
       {
         q: "¿Cómo cambio la IP de una fuente?",
-        a: "En Fuente de datos cambia solo el campo «IP o host» (por ejemplo de 10.2.85.8 a 10.2.85.9), revisa la vista previa de las URLs y guarda. No hace falta tocar código ni reiniciar: los próximos informes usan la nueva dirección. El cambio queda en la auditoría.",
+        a: "En Fuente de datos cambia solo el campo «IP o host» (por ejemplo de 10.2.85.8 a 10.2.85.9), revisa la dirección final y guarda. No hace falta tocar código ni reiniciar: los próximos informes usan la nueva dirección. El cambio queda en la auditoría.",
       },
       {
         q: "Me sale «Primero hay que configurar la fuente de datos». ¿Qué significa?",
@@ -83,7 +93,7 @@ export const FAQ: FaqCategory[] = [
       },
       {
         q: "¿Cuánto tarda un informe?",
-        a: "Normalmente entre uno y tres minutos; depende del volumen de alarmas y de la redacción. Puedes seguir usando la aplicación mientras tanto.",
+        a: "Normalmente entre uno y tres minutos; depende del volumen de alarmas y de la redacción. Puedes seguir usando la aplicación mientras tanto; solo mantén abierta la pestaña.",
       },
     ],
   },
@@ -93,12 +103,12 @@ export const FAQ: FaqCategory[] = [
     items: [
       {
         q: "¿Cómo elijo el proveedor y el modelo de IA?",
-        a: "En la barra superior (botón con el chip) o en la tarjeta «Modelo de IA» del formulario: elige Cloud, vLLM, Local o Auto y luego el modelo. La lista de modelos la entrega el propio proveedor. Tu elección queda como predeterminada y puedes cambiarla en cada informe o conversación.",
-        link: { to: "/configuracion", label: "Abrir Configuración" },
+        a: "En «Generar informe» > «Más opciones», o con el botón de IA dentro del cuadro de mensaje del Asistente: elige Cloud, vLLM, Local o Auto y luego el modelo. La lista de modelos la entrega el propio proveedor. Tu elección queda como predeterminada y puedes cambiarla en cada informe o conversación.",
+        link: { to: "/configuracion", label: "Abrir Preferencias" },
       },
       {
         q: "¿Qué hace el modo Auto?",
-        a: "Usa el primer proveedor disponible según el orden configurado (por ejemplo vLLM y, si falla, Cloud). Antes de empezar comprueba la disponibilidad y, si una llamada falla por tiempo de espera, conexión o error del servidor, continúa con el siguiente. Cada cambio se muestra en pantalla y queda en Observabilidad y Auditoría.",
+        a: "Usa el primer proveedor disponible según el orden de uso que define un administrador (por ejemplo Cloud y, si falla, Local). Es el modo predeterminado. Antes de empezar comprueba la disponibilidad y, si una llamada falla por tiempo de espera, conexión o error del servidor, continúa con el siguiente. Cada cambio se muestra en pantalla y queda en Observabilidad y Auditoría.",
       },
       {
         q: "Elegí un proveedor y me dice que no está disponible. ¿Por qué no cambió solo?",
@@ -106,12 +116,12 @@ export const FAQ: FaqCategory[] = [
       },
       {
         q: "¿Cómo configuro un servidor vLLM o un modelo local?",
-        a: "Un administrador entra a Configuración > Proveedores de IA, completa la URL del servidor (con el puerto), pulsa «Probar conexión», elige el modelo descubierto y guarda. Local y vLLM son proveedores independientes aunque apunten al mismo servidor.",
+        a: "Un administrador entra a Administración > Proveedores de IA, pulsa «Configurar», completa la URL del servidor (con el puerto), pulsa «Probar», elige el modelo y guarda. Después pulsa «Usar» para agregarlo al orden de uso. Local y vLLM son proveedores independientes aunque apunten al mismo servidor.",
         link: { to: "/configuracion/proveedores-ia", label: "Proveedores de IA" },
       },
       {
         q: "¿Cómo sé que un modelo nuevo no empeora los informes?",
-        a: "En Configuración > Evaluación de IA compara candidatos con los mismos casos: exactitud de extracción, severidad, riesgos, recomendaciones, calidad del informe, consistencia, latencia, errores y tokens. Si un candidato rinde peor que la línea base se señala claramente.",
+        a: "En Administración > Evaluación de IA compara candidatos con los mismos casos: exactitud de extracción, severidad, riesgos, recomendaciones, calidad del informe, consistencia, latencia, errores y tokens. Si un candidato rinde peor que la línea base se señala claramente.",
         link: { to: "/configuracion/evaluacion-ia", label: "Evaluación de IA" },
       },
       {
@@ -134,8 +144,8 @@ export const FAQ: FaqCategory[] = [
       },
       {
         q: "¿Cómo cambio entre modo claro y oscuro?",
-        a: "Con el botón de sol/luna en la barra superior, o en Configuración > Apariencia, donde también puedes elegir «Según el sistema». La preferencia se guarda en tu cuenta.",
-        link: { to: "/configuracion", label: "Abrir Configuración" },
+        a: "Abre el menú de tu usuario, abajo a la izquierda, o entra a Preferencias, donde también puedes elegir «Según el sistema». La preferencia se guarda en tu cuenta.",
+        link: { to: "/configuracion", label: "Abrir Preferencias" },
       },
       {
         q: "¿Qué queda registrado en la auditoría?",

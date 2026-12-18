@@ -13,9 +13,11 @@ from fastapi import APIRouter, Depends, Query
 
 from app.auth import require_admin
 from app.security.context import CurrentUser
+from app.services import exchange_rate
 from app.services import source_settings_service as sss
 from app.services import supabase_rest as db
 from app.services.observability import CATEGORIES, get_observability
+from app.services.report.cost_estimation import cost_of_run
 from app.services.system_version import get_system_version
 
 router = APIRouter(prefix="/api/observability", tags=["observability"])
@@ -34,7 +36,7 @@ async def summary(_: CurrentUser = Depends(require_admin)):
 
     events, _ = await db.query(
         "in_ops_events",
-        [("select", "level,category,event,message,occurred_at,status"), ("occurred_at", f"gte.{since}"),
+        [("select", "level,category,event,message,occurred_at,status,context"), ("occurred_at", f"gte.{since}"),
          ("order", "occurred_at.desc"), ("limit", "2000")],
     )
     by_level = Counter(e["level"] for e in events)
@@ -112,11 +114,14 @@ async def executions(limit: int = Query(default=50, ge=1, le=200), _: CurrentUse
     rows, _ = await db.query(
         "in_agent_executions",
         [
-            ("select", "id,mode,status,company_id,model,duration_ms,started_at,completed_at,error_messages,estimated_cost_usd"),
+            ("select", "id,mode,status,company_id,model,duration_ms,started_at,completed_at,error_messages,estimated_cost_usd,usage_metadata"),
             ("order", "started_at.desc"),
             ("limit", str(limit)),
         ],
     )
     for row in rows:
         row["error_count"] = len(row.pop("error_messages", None) or [])
-    return {"items": rows}
+        row["estimated_cost_usd"] = cost_of_run(row)
+        row.pop("usage_metadata", None)
+    has_cost = any(row["estimated_cost_usd"] for row in rows)
+    return {"items": rows, "exchange_rate": await exchange_rate.current() if has_cost else None}

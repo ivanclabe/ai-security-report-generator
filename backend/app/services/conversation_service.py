@@ -1,8 +1,10 @@
+import asyncio
 import logging
 import time
 from collections.abc import AsyncIterator
 from typing import Any
 
+import anyio
 from langchain_core.callbacks import get_usage_metadata_callback
 
 from app.ingestion.errors import SourceConfigError, SourceError
@@ -11,6 +13,7 @@ from app.llm.types import LLMSelection
 from app.security.context import CurrentUser
 from app.services import audit, llm_runtime
 from app.services.observability import get_observability
+from app.services.report import word_templates
 from app.services.report.execution_tracking import finish_execution, start_execution
 from app.services.report.pipeline import run_deterministic
 from app.services.report.progress_messages import STATUS_MESSAGES
@@ -121,26 +124,23 @@ class ConversationService:
         }
 
     async def list_recent_reports(self, limit: int = 20) -> list[dict]:
-        reports = await self._reports.list_recent(limit)
-        items = []
-        for report in reports:
-            version = await self._reports.get_latest_version(report["id"])
-            if not version:
-                continue
-            spec = version.get("specification") or {}
-            items.append(
-                {
-                    "report_id": report["id"],
-                    "conversation_id": report["conversation_id"],
-                    "company": report.get("company"),
-                    "title": (spec.get("document_control") or {}).get("titulo"),
-                    "version": version["version"],
-                    "format": version.get("format") or "docx",
-                    "section_count": len(spec.get("sections", [])),
-                    "created_at": version.get("created_at") or report.get("created_at"),
-                }
-            )
-        return items
+        return [
+            {
+                "report_id": r["id"],
+                "conversation_id": r["conversation_id"],
+                "company": r.get("company"),
+                "title": r.get("title"),
+                "version": r["version"],
+                "format": r.get("format") or "docx",
+                "created_at": r["created_at"],
+            }
+            for r in await self._reports.list_recent(limit)
+        ]
+
+    async def _template_for(self, conversation_id: str, user: CurrentUser | None) -> str | None:
+        report = await self._reports.get_for_conversation(conversation_id)
+        latest = await self._reports.get_latest_version(report["id"]) if report else None
+        return await word_templates.for_conversation(latest, user)
 
     async def process_message(
         self,
@@ -150,7 +150,10 @@ class ConversationService:
         user: CurrentUser | None = None,
         llm: LLMSelection | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
-        await self._conversations.add_message(conversation_id, "user", user_message)
+        # Retrying a request that was stopped or cut off: it is already the last message, do not save it twice.
+        last = await self._conversations.last_message(conversation_id)
+        if not (last and last["role"] == "user" and last["content"] == user_message):
+            await self._conversations.add_message(conversation_id, "user", user_message)
 
         # Which provider/model answers this turn (pre-flight checked; AUTO may fall back).
         try:
@@ -165,7 +168,11 @@ class ConversationService:
             yield llm_event
 
         config = {"configurable": {"thread_id": conversation_id}}
-        graph_input = {"conversation_id": conversation_id, "user_request": user_message}
+        graph_input = {
+            "conversation_id": conversation_id,
+            "user_request": user_message,
+            "template": await self._template_for(conversation_id, user),
+        }
 
         started_at = time.monotonic()
         execution_id: str | None = None
@@ -198,6 +205,19 @@ class ConversationService:
                     }
                 for llm_event in run.drain_events():  # a provider switch mid-run
                     yield llm_event
+        except (asyncio.CancelledError, GeneratorExit):
+            # "Detener", or the page was closed: close the execution, or it stays "running" forever.
+            # Shielded because this task is already cancelled -- any plain await would raise again.
+            with anyio.CancelScope(shield=True):
+                await self._safe_finish_execution(
+                    execution_id,
+                    status="error",
+                    errors=["Respuesta detenida por el usuario o conexión cerrada antes de terminar."],
+                    duration_ms=int((time.monotonic() - started_at) * 1000),
+                    usage_metadata=usage_cb.usage_metadata,
+                    llm=run.summary(),
+                )
+            raise
         except Exception as exc:  # noqa: BLE001 - surfaced to the user as a chat error, not swallowed
             usage_cb_ctx.__exit__(None, None, None)
             for llm_event in run.drain_events():
@@ -260,6 +280,7 @@ class ConversationService:
                 file_path=final_state["report_file_path"],
                 specification=final_state.get("report_specification") or {},
                 change_summary=user_message,
+                template_id=word_templates.id_of(final_state.get("template")),
                 format=report_format,
             )
             report_id, report_version_id = report["id"], version["id"]
@@ -291,6 +312,8 @@ class ConversationService:
             duration_ms=duration_ms,
             usage_metadata=usage_cb.usage_metadata,
             llm=run.summary(),
+            # known only now: the assistant works them out from the conversation
+            request=ReportRequest.from_state(final_state) if report_id else None,
         )
         await self._observe_run(
             "conversational", tracked_status, duration_ms, conversation_id,
@@ -461,7 +484,7 @@ class ConversationService:
             file_path=str(final["document_path"]),
             specification=spec.model_dump(),
             change_summary="Generado desde formulario",
-            template_id=None,
+            template_id=word_templates.id_of(request.template),
             format=request.format,
         )
 

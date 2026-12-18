@@ -260,5 +260,5 @@ async def selection_for(provider: str | None, model: str | None, user: CurrentUs
 
 def unavailable_message(exc: LLMProviderError) -> str:
     if isinstance(exc, NoProviderAvailableError):
-        return f"No se pudo iniciar: {exc} Revisa Configuración > Proveedores de IA o elige otro proveedor."
+        return f"No se pudo iniciar: {exc} Revisa Administración > Proveedores de IA o elige otro proveedor."
     return f"No se pudo iniciar con el proveedor elegido: {exc} Elige otro proveedor o usa Auto."

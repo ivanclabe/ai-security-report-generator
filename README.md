@@ -43,8 +43,7 @@ data/       companies.json (lista oficial de empresas del cliente), mitre_tactic
 
 El esqueleto de secciones del informe (`templates.py`, hoy un único template
 `csoc_mensual`) es fijo en código, no algo que el LLM decide turno a turno — el LLM solo redacta
-prosa breve y evidenciada (`ReportNarrative`) para un puñado de campos, más recomendaciones
-respaldadas por evidencia. `python-docx` construye el `.docx` final a partir de la
+las recomendaciones, respaldadas por evidencia (`ReportNarrative`). `python-docx` construye el `.docx` final a partir de la
 `ReportSpecification` validada — nunca texto libre del LLM, y nunca una cita de alarma
 fabricada (`ReportSpecification.validate_evidence` verifica cada `alarm_number` citado contra lo
 realmente recolectado). Para PDF, el `.docx` se convierte con LibreOffice en modo headless
@@ -233,10 +232,21 @@ ejecuta la generación. El sistema:
 5. valida la especificación (citas de alarma, secciones requeridas),
 6. genera el documento (`.docx` o `.pdf`),
 7. guarda el informe y su versión, registra la ejecución en `in_agent_executions`,
-8. el operador descarga el documento.
+8. el operador revisa el documento en la vista previa y lo descarga.
 
 Es el mismo pipeline en el mismo orden en cada ejecución — sin decisiones del LLM sobre qué paso
 correr, lo que lo hace reproducible dado el mismo input. Ver `DETERMINISTIC_FLOW.md`.
+
+### Plantillas de Word y vista previa
+
+Un administrador puede cargar documentos `.docx` como plantilla (Administración > Plantillas, o al
+generar un informe). El informe toma su encabezado, pie, estilos, márgenes y color. Marcadores como
+`{{empresa}}`, `{{periodo}}` o `{{contenido}}` dicen dónde va cada dato; si el documento no tiene
+ninguno, su texto se descarta para que no aparezca en otros informes. Los archivos se guardan en
+`REPORTS_DIR/plantillas`: hay que incluir esa carpeta en las copias de seguridad.
+
+La vista previa (informes y plantillas) convierte el `.docx` a PDF y necesita LibreOffice en el
+servidor, igual que el formato PDF; la imagen de Docker ya lo incluye.
 
 ## Uso del chatbot (flujo conversacional)
 

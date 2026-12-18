@@ -83,3 +83,26 @@ def find_login_form(page_html: str, page_url: str) -> LoginForm | None:
             fields={k: v for k, v in fields.items() if k not in (user.get("name"), passwords[0].get("name"))},
         )
     return None
+
+
+_MAX_REASON_CHARS = 200
+
+
+def _visible_lines(page_html: str) -> list[str]:
+    try:
+        doc = lxml_html.document_fromstring(page_html)
+    except (ValueError, etree.ParserError):
+        return []
+    texts = doc.xpath("//body//text()[not(ancestor::script or ancestor::style or ancestor::noscript)]")
+    return [line for line in (" ".join(t.split()) for t in texts) if line]
+
+
+def login_failure_reason(login_page_html: str, page_after_html: str, secrets: tuple[str, ...] = ()) -> str:
+    """What the site itself says after a failed login ("Credenciales inválidas", "Cuenta
+    bloqueada"...): the text that was not on the login page before submitting it. "" when it says
+    nothing new. `secrets` are masked in case the page echoes what was submitted."""
+    before = set(_visible_lines(login_page_html))
+    reason = " ".join(line for line in _visible_lines(page_after_html) if line not in before)
+    for secret in filter(None, secrets):
+        reason = reason.replace(secret, "•••")
+    return reason if len(reason) <= _MAX_REASON_CHARS else reason[: _MAX_REASON_CHARS - 1].rstrip() + "…"

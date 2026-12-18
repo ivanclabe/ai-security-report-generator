@@ -1,7 +1,6 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { IconCheckCircle, IconLogout, IconMonitor, IconMoon, IconSun, IconUser } from "../components/icons";
 import { LLMSelector } from "../components/llm/LLMSelector";
-import { SettingsTabs } from "../components/SettingsTabs";
 import { Alert } from "../components/ui/Alert";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -12,6 +11,7 @@ import { Spinner } from "../components/ui/Spinner";
 import { AUDIENCES } from "../lib/constants";
 import { useAuthStore } from "../store/useAuthStore";
 import { usePreferencesStore } from "../store/usePreferencesStore";
+import { templateLabel, templateOrBuiltIn, useTemplatesStore } from "../store/useTemplatesStore";
 import type { ThemePreference, UserPreferences } from "../types";
 
 function ThemePreview({ dark }: { dark: boolean }) {
@@ -63,14 +63,21 @@ export function SettingsPage() {
   const error = usePreferencesStore((s) => s.error);
   const me = useAuthStore((s) => s.me);
   const signOut = useAuthStore((s) => s.signOut);
+  const templates = useTemplatesStore((s) => s.templates) ?? [];
+  const loadTemplates = useTemplatesStore((s) => s.load);
+  const template = templateOrBuiltIn(templates, prefs.default_template);
+
+  useEffect(() => {
+    loadTemplates();
+  }, [loadTemplates]);
 
   const setPref = <K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) => update({ [key]: value });
 
   return (
     <Page width="narrow">
       <PageHeader
-        title="Configuración"
-        description="Tus preferencias personales. Se guardan en tu cuenta y te siguen en cualquier equipo."
+        title="Preferencias"
+        description="Se guardan en tu cuenta y te siguen en cualquier equipo."
         actions={
           <span className="flex items-center gap-1.5 text-xs text-fg-subtle" aria-live="polite">
             {isSaving ? (
@@ -85,7 +92,6 @@ export function SettingsPage() {
           </span>
         }
       />
-      <SettingsTabs />
       {error && <Alert tone="danger" className="mb-4">{error}</Alert>}
 
       <div className="space-y-5">
@@ -180,6 +186,28 @@ export function SettingsPage() {
                       {a.label}
                     </option>
                   ))}
+                </select>
+              )}
+            </Field>
+            <Field label="Plantilla por defecto" hint="También la usa el asistente al crear un informe nuevo." className="sm:col-span-2">
+              {(p) => (
+                <select
+                  {...p}
+                  value={template?.key ?? ""}
+                  disabled={!template}
+                  onChange={(e) => {
+                    const chosen = templates.find((t) => t.key === e.target.value);
+                    setPref("default_template", chosen?.uploaded ? chosen.key : "");
+                  }}
+                  className="field-input"
+                >
+                  {templates
+                    .filter((t) => t.available !== false)
+                    .map((t) => (
+                      <option key={t.key} value={t.key}>
+                        {templateLabel(t)}
+                      </option>
+                    ))}
                 </select>
               )}
             </Field>

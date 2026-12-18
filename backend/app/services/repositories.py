@@ -30,6 +30,12 @@ class ConversationRepository:
             "in_messages", filters={"conversation_id": conversation_id}, order="created_at.asc"
         )
 
+    async def last_message(self, conversation_id: str) -> dict | None:
+        rows = await db.select(
+            "in_messages", filters={"conversation_id": conversation_id}, order="created_at.desc", limit=1
+        )
+        return rows[0] if rows else None
+
     async def list_all(self) -> list[dict]:
         return await db.select("in_conversations", order="is_pinned.desc,created_at.desc")
 
@@ -94,7 +100,29 @@ class ReportRepository:
         return row
 
     async def list_recent(self, limit: int = 20) -> list[dict]:
-        return await db.select("in_reports", order="created_at.desc", limit=limit)
+        """The latest version of each report, the most recently generated first: a report made
+        months ago and adjusted today goes on top. Two queries, whatever the number of reports."""
+        versions, _ = await db.query(
+            "in_report_versions",
+            [
+                ("select", "report_id,version,format,created_at,title:specification_json->document_control->>titulo"),
+                ("order", "created_at.desc"),
+                # a report can have several versions among the newest ones: ask for some more
+                ("limit", str(limit * 5)),
+            ],
+        )
+        latest: dict[str, dict] = {}
+        for version in versions:
+            latest.setdefault(version["report_id"], version)
+        chosen = list(latest.values())[:limit]
+        if not chosen:
+            return []
+        reports, _ = await db.query(
+            "in_reports",
+            [("select", "id,conversation_id,company"), ("id", f"in.({','.join(v['report_id'] for v in chosen)})")],
+        )
+        by_id = {r["id"]: r for r in reports}
+        return [{**by_id[v["report_id"]], **v, "id": v["report_id"]} for v in chosen if v["report_id"] in by_id]
 
     async def get_report(self, report_id: str) -> dict | None:
         rows = await db.select("in_reports", filters={"id": report_id})
@@ -126,6 +154,24 @@ class ReportRepository:
             row["specification"] = row.pop("specification_json")
         return rows
 
+    async def list_version_headers(self, report_id: str) -> list[dict]:
+        """Every version, newest first, without its (heavy) specification."""
+        rows, _ = await db.query(
+            "in_report_versions",
+            [
+                (
+                    "select",
+                    (
+                        "id,version,format,template_id,change_summary,created_at,"
+                        "title:specification_json->document_control->>titulo"
+                    ),
+                ),
+                ("report_id", f"eq.{report_id}"),
+                ("order", "version.desc"),
+            ],
+        )
+        return rows
+
     async def delete_for_conversation(self, conversation_id: str) -> None:
         # ON DELETE CASCADE on in_report_versions handles the rest.
         await db.delete("in_reports", {"conversation_id": conversation_id})
@@ -134,3 +180,16 @@ class ReportRepository:
 class ReportTemplateRepository:
     async def list_active(self) -> list[dict]:
         return await db.select("in_report_templates", filters={"is_active": True}, order="name.asc")
+
+    async def get(self, template_id: str) -> dict | None:
+        """Active or not: a deleted template keeps its name in the reports made with it."""
+        rows = await db.select("in_report_templates", filters={"id": template_id})
+        return rows[0] if rows else None
+
+    async def create(self, *, id: str, key: str, name: str, description: str) -> dict:
+        return await db.insert(
+            "in_report_templates", {"id": id, "key": key, "name": name, "description": description, "is_active": True}
+        )
+
+    async def deactivate(self, key: str) -> dict | None:
+        return await db.update("in_report_templates", {"key": key, "is_active": True}, {"is_active": False})

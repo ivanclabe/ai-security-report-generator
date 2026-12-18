@@ -174,6 +174,23 @@ def llm_servers():
 
 
 @pytest.fixture(autouse=True)
+def trm(monkeypatch):
+    """The official exchange rate, without asking the government's server. Returns the days asked."""
+    from app.services import exchange_rate
+
+    asked: list[str] = []
+
+    async def fetch(today: str):
+        asked.append(today)
+        return exchange_rate.ExchangeRate(cop_per_usd=4000, date=today, valid_until=today)
+
+    exchange_rate.reset()
+    monkeypatch.setattr(exchange_rate, "_fetch", fetch)
+    yield asked
+    exchange_rate.reset()
+
+
+@pytest.fixture(autouse=True)
 def _fake_supabase_auth(monkeypatch):
     monkeypatch.setattr("app.auth.get_token_verifier", lambda: FakeTokenVerifier())
 
@@ -183,6 +200,8 @@ def _matches(row: dict, column: str, op_value: str) -> bool:
     current = row.get(column)
     if op == "eq":
         return str(current) == value if not isinstance(current, bool) else str(current).lower() == value.lower()
+    if op == "in":
+        return str(current) in value.strip("()").split(",")
     if op in ("gte", "lte"):
         if current is None:
             return False
@@ -239,12 +258,20 @@ class _FakeSupabaseTable:
 
     def query(self, params):
         """PostgREST-style operators used by the app (eq/gte/lte/like/ilike, or=(...ilike...),
-        order, limit, offset; select= is ignored -- full rows are returned)."""
+        in, order, limit, offset). Full rows are returned; of select=, only the aliases of JSON
+        paths are applied ("title:specification_json->document_control->>titulo")."""
         rows = [dict(r) for r in self.rows]
         order = limit = None
         offset = 0
         for key, value in params:
             if key == "select":
+                for column in value.split(","):
+                    alias, _, path = column.partition(":")
+                    for row in rows if path else ():
+                        found = row
+                        for step in path.replace("->>", "->").split("->"):
+                            found = (found or {}).get(step)
+                        row[alias] = found
                 continue
             if key == "order":
                 order = value
@@ -383,14 +410,6 @@ def _make_test_narrative():
     from app.services.report.narrative import ReportNarrative
 
     return ReportNarrative(
-        objective="Evaluar la postura de seguridad.",
-        inventory_summary="Inventario estable.",
-        siem_summary="Actividad normal.",
-        network_summary="Actividad normal.",
-        email_summary="Actividad normal.",
-        threat_intel_summary="Sin novedades.",
-        compromise_indicators_summary="Sin novedades.",
-        highlighted_activities=["Sin novedades."],
         recommendations=[KeyFinding(statement="Reforzar monitoreo.", evidence=EvidenceRef(source_alarm_numbers=[]))],
     )
 

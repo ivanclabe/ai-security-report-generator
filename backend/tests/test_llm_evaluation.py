@@ -37,14 +37,6 @@ def _narrative_citing(alarms: list[str]):
 
     def build():
         return ReportNarrative(
-            objective="Evaluar la postura de seguridad de ACME Corp en junio, con foco en Authentication y Malware.",
-            inventory_summary="El inventario de activos se mantuvo estable durante el período analizado.",
-            siem_summary="La actividad del SIEM mostró picos asociados a Authentication y Network.",
-            network_summary="La actividad de red fue la esperada para el período, sin anomalías mayores.",
-            email_summary="Los antígenos de correo no registraron campañas relevantes en el período.",
-            threat_intel_summary="No se identificaron indicadores de amenaza nuevos de relevancia.",
-            compromise_indicators_summary="Las IP observadas no coinciden con indicadores de compromiso.",
-            highlighted_activities=["Se atendieron las alarmas de Authentication y Malware del período."],
             recommendations=[KeyFinding(statement="Reforzar MFA en accesos remotos tras los intentos fallidos registrados.",
                                         evidence=EvidenceRef(source_alarm_numbers=alarms))],
         )
