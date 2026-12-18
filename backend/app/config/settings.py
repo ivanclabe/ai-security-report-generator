@@ -18,8 +18,8 @@ class Settings(BaseSettings):
     # enabled here only if their base URL is set.
     anthropic_api_key: str = ""
     llm_model: str = "claude-sonnet-5"
-    llm_default_provider: str = "cloud"  # auto | cloud | local | vllm
-    llm_auto_order: str = "vllm,cloud"  # AUTO priority: first available wins, the rest are fallbacks
+    llm_default_provider: str = "auto"  # auto | cloud | local | vllm
+    llm_auto_order: str = "cloud,vllm"  # AUTO priority: first available wins, the rest are fallbacks
     vllm_base_url: str = ""  # e.g. http://llm-server:8000
     vllm_model: str = ""
     vllm_api_key: SecretStr = SecretStr("")

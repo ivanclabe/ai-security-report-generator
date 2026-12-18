@@ -194,6 +194,8 @@ export const sendMessage = (
 
 export const getSourceStatus = () => request<SourceStatus>("/source-settings/status");
 export const getSourceSettings = () => request<SourceSettings>("/source-settings");
+/** Network path only (no credentials are sent). */
+export const getSourceReachability = () => request<{ host: string | null; reachable: boolean }>("/source-settings/reachability");
 export const testSourceSettings = (input: SourceSettingsInput) =>
   request<SourceConnectionTest>("/source-settings/test", { method: "POST", body: json(input) });
 export const saveSourceSettings = (input: SourceSettingsInput, opts: { skipTest?: boolean; revision?: number } = {}) =>

@@ -87,3 +87,20 @@ def safe_error_message(exc: BaseException, limit: int = 300) -> str:
 
     text = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
     return redact_text(text, limit)
+
+
+def explain_probe_failure(exc: BaseException) -> str:
+    """Why a provider could not be reached or listed, and what to do about it."""
+    status, code = classify_error(exc), _status_code(exc)
+    if code == 401:
+        return (
+            "El proveedor no reconoce la API key (HTTP 401): está mal copiada, vencida o revocada. "
+            "Pega una clave vigente y guarda."
+        )
+    if code == 403:
+        return "El proveedor reconoce la API key, pero no tiene permiso para esta operación (HTTP 403)."
+    if status == HealthStatus.CONNECTION_ERROR:
+        return "Nadie responde en esa dirección. Comprueba que el servidor esté encendido y que la URL y el puerto sean correctos."
+    if status == HealthStatus.TIMEOUT:
+        return "El servidor no respondió a tiempo. Puede estar sobrecargado, cargando el modelo o fuera de la red."
+    return safe_error_message(exc)

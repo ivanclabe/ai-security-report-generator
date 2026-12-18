@@ -34,7 +34,7 @@ async def summary(_: CurrentUser = Depends(require_admin)):
 
     events, _ = await db.query(
         "in_ops_events",
-        [("select", "level,category,event,message,occurred_at,status"), ("occurred_at", f"gte.{since}"),
+        [("select", "level,category,event,message,occurred_at,status,context"), ("occurred_at", f"gte.{since}"),
          ("order", "occurred_at.desc"), ("limit", "2000")],
     )
     by_level = Counter(e["level"] for e in events)

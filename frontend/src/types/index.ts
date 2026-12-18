@@ -59,6 +59,7 @@ export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  created_at?: string;
   report?: ReportInfo | null;
   isError?: boolean;
   errorCode?: ErrorCode;
@@ -165,8 +166,12 @@ export interface SourceSettingsInput {
   reconcile_indicators: boolean;
 }
 
+/** The three things that must work, in order, to get data from the source. */
+export type SourceStep = "network" | "login" | "data";
+
 export interface SourceConnectionTest {
   ok: boolean;
+  failed_step: SourceStep | null;
   message: string;
   login_method: string | null;
   elapsed_seconds: number | null;
@@ -338,6 +343,8 @@ export interface LLMHealth {
   models_count: number;
   checked_at: string;
   models?: string[];
+  /** The check itself could not run, so nothing is known about the provider. */
+  unchecked?: boolean;
 }
 
 export interface LLMParams {

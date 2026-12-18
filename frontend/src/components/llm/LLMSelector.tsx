@@ -1,6 +1,7 @@
-import { useEffect, useId } from "react";
-import { healthKey, PROVIDER_LABELS, useLLMStore } from "../../store/useLLMStore";
-import type { LLMProvider, LLMProviderKind } from "../../types";
+import { useId } from "react";
+import { useSelectionHealth } from "../../hooks/useSelectionHealth";
+import { PROVIDER_LABELS, useLLMStore } from "../../store/useLLMStore";
+import type { LLMProvider } from "../../types";
 import { IconRefresh } from "../icons";
 import { HealthBadge } from "./HealthBadge";
 
@@ -10,40 +11,25 @@ const OPTION_ORDER: LLMProvider[] = ["auto", "cloud", "vllm", "local"];
  * AI Provider + Model. Models come from the provider (discovery) plus the manual list --
  * nothing hardcoded here. The health badge tells whether the choice can run right now.
  */
-export function LLMSelector({ compact = false, disabled = false }: { compact?: boolean; disabled?: boolean }) {
+export function LLMSelector({ disabled = false }: { disabled?: boolean }) {
   const catalog = useLLMStore((s) => s.catalog);
   const selection = useLLMStore((s) => s.selection);
-  const health = useLLMStore((s) => s.health);
-  const load = useLLMStore((s) => s.load);
   const select = useLLMStore((s) => s.select);
   const checkHealth = useLLMStore((s) => s.checkHealth);
   const providerId = useId();
   const modelId = useId();
 
-  useEffect(() => {
-    if (!catalog) load();
-  }, [catalog, load]);
-
   const providerInfo = catalog?.providers.find((p) => p.provider === selection.provider);
   const models = providerInfo?.models ?? [];
   const model = selection.model || providerInfo?.default_model || "";
   const autoOrder = catalog?.routing.auto_candidates ?? [];
-  const healthTarget: LLMProviderKind | undefined = selection.provider === "auto" ? autoOrder[0] : (selection.provider as LLMProviderKind);
-  const healthTargetModel =
-    selection.provider === "auto" ? catalog?.providers.find((p) => p.provider === autoOrder[0])?.default_model : model;
-  const currentHealth = healthTarget ? health[healthKey(healthTarget, healthTargetModel)] : undefined;
-
-  useEffect(() => {
-    if (healthTarget && currentHealth === undefined) checkHealth(healthTarget, healthTargetModel);
-  }, [healthTarget, healthTargetModel, currentHealth, checkHealth]);
-
-  const selectClass = compact ? "field-input h-8 py-0 text-xs" : "field-input";
+  const { target: healthTarget, model: healthTargetModel, health: currentHealth } = useSelectionHealth();
 
   return (
-    <div className={compact ? "flex flex-wrap items-center gap-2" : "space-y-3"}>
-      <div className={compact ? "flex items-center gap-2" : "grid gap-4 sm:grid-cols-2"}>
+    <div className="space-y-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor={providerId} className={compact ? "sr-only" : "mb-1.5 block text-sm font-medium text-fg"}>
+          <label htmlFor={providerId} className="mb-1.5 block text-sm font-medium text-fg">
             Proveedor de IA
           </label>
           <select
@@ -51,7 +37,7 @@ export function LLMSelector({ compact = false, disabled = false }: { compact?: b
             value={selection.provider}
             disabled={disabled || !catalog}
             onChange={(e) => select({ provider: e.target.value as LLMProvider, model: null })}
-            className={`${selectClass} ${compact ? "w-28" : ""}`}
+            className="field-input"
           >
             {OPTION_ORDER.map((p) => {
               const info = catalog?.providers.find((x) => x.provider === p);
@@ -66,11 +52,11 @@ export function LLMSelector({ compact = false, disabled = false }: { compact?: b
           </select>
         </div>
         <div>
-          <label htmlFor={modelId} className={compact ? "sr-only" : "mb-1.5 block text-sm font-medium text-fg"}>
+          <label htmlFor={modelId} className="mb-1.5 block text-sm font-medium text-fg">
             Modelo
           </label>
           {selection.provider === "auto" ? (
-            <p id={modelId} className={compact ? "text-xs text-fg-muted" : "field-input flex items-center text-fg-muted"}>
+            <p id={modelId} className="field-input flex items-center text-fg-muted">
               {autoOrder.length
                 ? autoOrder
                     .map((p) => {
@@ -86,7 +72,7 @@ export function LLMSelector({ compact = false, disabled = false }: { compact?: b
               value={model}
               disabled={disabled || !models.length}
               onChange={(e) => select({ provider: selection.provider, model: e.target.value })}
-              className={`${selectClass} ${compact ? "max-w-[14rem]" : ""} font-mono`}
+              className="field-input font-mono text-[13px]"
             >
               {models.length === 0 && <option value="">Sin modelos</option>}
               {models.map((m) => (
@@ -113,8 +99,8 @@ export function LLMSelector({ compact = false, disabled = false }: { compact?: b
             <IconRefresh className="h-3.5 w-3.5" />
           </button>
         )}
-        {!compact && selection.provider === "auto" && (
-          <span className="text-xs text-fg-subtle">Se usa el primero disponible; si falla, el siguiente.</span>
+        {selection.provider === "auto" && (
+          <span className="text-[13px] text-fg-subtle">Se usa el primero disponible; si falla, el siguiente.</span>
         )}
       </div>
     </div>

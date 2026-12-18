@@ -3,6 +3,7 @@ connection tests, audit of every change, runtime pickup of a new IP, and the
 "configure the source first" flow."""
 from datetime import datetime
 
+import httpx
 import pytest
 
 from app.ingestion.client import SourceClient
@@ -167,6 +168,42 @@ def test_invalid_input_is_a_400_with_the_reason(api):
 def test_connection_tests_are_rate_limited_to_protect_the_source_account(api):
     codes = [api.post("/api/source-settings/test", headers=auth_headers(), json=PAYLOAD).status_code for _ in range(11)]
     assert codes[:10] == [200] * 10 and codes[10] == 429
+
+
+@pytest.mark.parametrize(
+    "break_it, step",
+    [
+        (lambda s: s.raise_next.append(httpx.ConnectTimeout("no route")), "network"),
+        (lambda s: s.raise_next.append(httpx.ConnectError("refused")), "network"),
+        (lambda s: setattr(s, "password", "otra"), "login"),
+        (lambda s: s.fail_next.append(500), "data"),
+    ],
+)
+def test_a_failed_test_says_which_step_failed(api, server, break_it, step):
+    break_it(server)
+    body = api.post("/api/source-settings/test", headers=auth_headers(), json=PAYLOAD).json()
+    assert (body["ok"], body["failed_step"]) == (False, step)
+
+
+def test_tests_that_never_reached_the_server_do_not_use_up_the_attempts(api, server):
+    server.raise_next.extend(httpx.ConnectTimeout("no route") for _ in range(12))
+    codes = [api.post("/api/source-settings/test", headers=auth_headers(), json=PAYLOAD).status_code for _ in range(13)]
+    assert codes == [200] * 13
+
+
+def test_reachability_only_checks_the_saved_server_and_is_for_admins(api, server, fake_supabase, monkeypatch):
+    asked = []
+
+    async def can_connect(host, port):
+        asked.append((host, port))
+        return False
+
+    monkeypatch.setattr("app.api.source_settings._can_connect", can_connect)
+    api.put("/api/source-settings", headers=auth_headers(), json={**PAYLOAD, "skip_connection_test": True})
+    res = api.get("/api/source-settings/reachability", headers=auth_headers())
+    assert res.json() == {"host": "source.test", "reachable": False}
+    assert asked == [("source.test", 443)] and server.requests == []
+    assert api.get("/api/source-settings/reachability", headers=auth_headers(role="operator")).status_code == 403
 
 
 def test_without_an_encryption_key_the_password_is_not_stored(api, monkeypatch, fake_supabase):

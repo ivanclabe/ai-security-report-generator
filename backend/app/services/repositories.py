@@ -30,6 +30,12 @@ class ConversationRepository:
             "in_messages", filters={"conversation_id": conversation_id}, order="created_at.asc"
         )
 
+    async def last_message(self, conversation_id: str) -> dict | None:
+        rows = await db.select(
+            "in_messages", filters={"conversation_id": conversation_id}, order="created_at.desc", limit=1
+        )
+        return rows[0] if rows else None
+
     async def list_all(self) -> list[dict]:
         return await db.select("in_conversations", order="is_pinned.desc,created_at.desc")
 

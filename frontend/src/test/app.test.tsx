@@ -64,6 +64,7 @@ vi.mock("../services/api", async () => {
     listCompanies: vi.fn(async () => []),
     listReportTemplates: vi.fn(async () => []),
     listConversations: vi.fn(async () => []),
+    generateReport: vi.fn(async () => undefined),
   };
 });
 
@@ -96,15 +97,17 @@ describe("authentication and route protection", () => {
   it("restores a persisted session and shows the app", async () => {
     supabaseMock.session = { access_token: "t" };
     renderAt("/");
-    expect(await screen.findByText(/Buen(os|as) (días|tardes|noches), Operador/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Hola, Operador" })).toBeInTheDocument();
   });
 
   it("hides admin modules from operators and blocks their routes", async () => {
     supabaseMock.session = { access_token: "t" };
     renderAt("/auditoria");
     expect(await screen.findByText("Sección solo para administradores")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "Administración" }));
+    expect(await screen.findByText(/Solo un administrador puede cambiar/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Fuente de datos" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Observabilidad/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Fuente de datos/ })).toBeInTheDocument();
   });
 
   it("shows a clear message for wrong credentials and audits the failure", async () => {
@@ -130,7 +133,7 @@ describe("authentication and route protection", () => {
   it("returns to login with a notice when the session expires", async () => {
     supabaseMock.session = { access_token: "t" };
     renderAt("/");
-    await screen.findByText(/Buen(os|as) (días|tardes|noches), Operador/);
+    await screen.findByRole("heading", { name: "Hola, Operador" });
     await useAuthStore.getState().signOut("expired");
     await waitFor(() => expect(screen.getByText(/Tu sesión expiró/)).toBeInTheDocument());
     expect(api.reportAuthFailure).toHaveBeenCalledWith("session_expired", "operador@soc.test", expect.any(String));
@@ -139,7 +142,8 @@ describe("authentication and route protection", () => {
   it("logout is audited before the session is closed", async () => {
     supabaseMock.session = { access_token: "t" };
     renderAt("/");
-    fireEvent.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Menú de Operador" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
     await screen.findByRole("heading", { name: "Inicia sesión" });
     expect(api.reportSessionEvent).toHaveBeenCalledWith("logout");
   });

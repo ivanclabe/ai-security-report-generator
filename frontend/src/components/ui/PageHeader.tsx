@@ -1,29 +1,28 @@
 import type { ReactNode } from "react";
 
-export function PageHeader({
-  title,
-  description,
-  actions,
-  eyebrow,
-}: {
-  title: ReactNode;
-  description?: ReactNode;
-  actions?: ReactNode;
-  eyebrow?: ReactNode;
-}) {
+/** Page title. On small screens the top bar already shows it, so there it is only for screen readers. */
+export function PageTitle({ children }: { children: ReactNode }) {
+  return <h1 className="text-2xl font-semibold tracking-tight text-fg max-lg:sr-only lg:text-[28px] lg:leading-9">{children}</h1>;
+}
+
+export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
+  // with only a title, small screens show nothing here (the top bar has it): no empty gap either
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className={`flex flex-wrap items-end justify-between gap-4 lg:mb-8 ${description || actions ? "mb-6" : ""}`}>
       <div className="min-w-0">
-        {eyebrow && <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-primary">{eyebrow}</p>}
-        <h1 className="text-xl font-semibold tracking-tight text-fg sm:text-2xl">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-sm text-fg-muted">{description}</p>}
+        <PageTitle>{title}</PageTitle>
+        {description && <p className="max-w-2xl text-sm text-fg-muted lg:mt-1">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
-export function Page({ children, width = "default" }: { children: ReactNode; width?: "default" | "narrow" | "wide" }) {
-  const max = width === "narrow" ? "max-w-3xl" : width === "wide" ? "max-w-7xl" : "max-w-5xl";
-  return <div className={`mx-auto w-full ${max} px-4 py-6 sm:px-6 lg:px-8 lg:py-8`}>{children}</div>;
+/** Every page shares the same left edge; "narrow" only limits how wide its content grows. */
+export function Page({ children, width = "default" }: { children: ReactNode; width?: "default" | "narrow" }) {
+  return (
+    <div className="mx-auto w-full max-w-[70rem] px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+      {width === "narrow" ? <div className="max-w-3xl">{children}</div> : children}
+    </div>
+  );
 }

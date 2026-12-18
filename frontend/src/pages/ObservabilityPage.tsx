@@ -5,7 +5,7 @@ import { Badge, type Tone } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card, CardHeader } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
-import { Page, PageHeader } from "../components/ui/PageHeader";
+import { AdminPage } from "../layout/SectionPage";
 import { LoadingBlock, Skeleton } from "../components/ui/Spinner";
 import { Tabs } from "../components/ui/Tabs";
 import {
@@ -23,7 +23,7 @@ const LEVEL_TONE: Record<string, Tone> = { INFO: "info", WARNING: "warning", ERR
 
 function Metric({ label, value, hint, tone }: { label: string; value: React.ReactNode; hint?: string; tone?: "danger" | "warning" }) {
   return (
-    <div className="rounded-xl border border-line bg-surface p-4 shadow-card">
+    <div className="rounded-xl border border-line bg-surface p-4">
       <p className="text-xs font-medium text-fg-subtle">{label}</p>
       <p className={`mt-1 text-2xl font-semibold tracking-tight ${tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : "text-fg"}`}>
         {value}
@@ -116,7 +116,7 @@ function EventsTab() {
                   <td className="whitespace-nowrap text-fg-muted">{CATEGORY_LABELS[e.category] ?? e.category}</td>
                   <td>
                     <p className="text-sm">{e.message}</p>
-                    <p className="mt-0.5 font-mono text-[11px] text-fg-subtle">{e.event}</p>
+                    <p className="mt-0.5 font-mono text-xs text-fg-subtle">{e.event}</p>
                   </td>
                   <td className="whitespace-nowrap text-right text-fg-muted">{formatDuration(e.duration_ms)}</td>
                 </tr>
@@ -250,17 +250,14 @@ export function ObservabilityPage() {
   const warnings24 = summary?.events_24h.by_level.WARNING ?? 0;
 
   return (
-    <Page width="wide">
-      <PageHeader
-        eyebrow="Administración"
-        title="Observabilidad"
-        description="Qué está pasando en la plataforma: solicitudes, fuente de datos, asistente e informes. Sin datos sensibles."
-        actions={
-          <Button variant="secondary" onClick={refresh} icon={<IconRefresh className="h-4 w-4" />}>
-            Actualizar
-          </Button>
-        }
-      />
+    <AdminPage
+      description="Qué está pasando en la plataforma: solicitudes, fuente de datos, asistente e informes. Sin datos sensibles."
+      actions={
+        <Button variant="secondary" onClick={refresh} icon={<IconRefresh className="h-4 w-4" />}>
+          Actualizar
+        </Button>
+      }
+    >
       {error && <Alert tone="danger" className="mb-4">{error}</Alert>}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -389,6 +386,6 @@ export function ObservabilityPage() {
           {tab === "executions" && <ExecutionsTab />}
         </div>
       </Card>
-    </Page>
+    </AdminPage>
   );
 }

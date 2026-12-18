@@ -2,7 +2,7 @@
 (conversation_service.py, driven by LangGraph node names) and the
 deterministic flow (pipeline.py, driven by pipeline stage names) emit the
 same {"event": "progress", "message": ...} shape so the frontend can reuse
-one rendering path (ProgressStatus.tsx) for both modalities."""
+the same step messages for both modalities."""
 
 STATUS_MESSAGES = {
     "understand_request": "Entendiendo la solicitud...",

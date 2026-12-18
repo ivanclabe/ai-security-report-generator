@@ -50,10 +50,21 @@ export const useLLMStore = create<LLMState>((set, get) => ({
       const result = await api.checkLLMHealth(provider, model, refresh);
       set({ health: { ...get().health, [key]: result } });
       return result;
-    } catch {
-      const { [key]: _removed, ...rest } = get().health;
-      void _removed;
-      set({ health: rest });
+    } catch (err) {
+      // keep a result (not "unknown"): an unknown status is checked again on its own, forever
+      const failed: LLMHealth = {
+        provider,
+        status: "unavailable",
+        label: "No se pudo comprobar",
+        ok: false,
+        latency_ms: null,
+        detail: err instanceof Error ? err.message : "",
+        model: model ?? "",
+        models_count: 0,
+        checked_at: new Date().toISOString(),
+        unchecked: true,
+      };
+      set({ health: { ...get().health, [key]: failed } });
       return null;
     }
   },

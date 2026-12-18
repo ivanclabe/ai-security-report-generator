@@ -308,19 +308,25 @@ def test_testing_and_refreshing_models_from_the_api(api_client, fake_supabase, l
     assert fake_supabase.audit("llm.provider_tested") and fake_supabase.audit("llm.models_refreshed")
 
     llm_servers.fail("llm-server", "401")
+    refused = api_client.post("/api/llm/providers/vllm/models/refresh", headers=auth_headers())
+    assert refused.status_code == 502 and "no reconoce la API key" in refused.json()["detail"]
     auth = api_client.post("/api/llm/health", headers=auth_headers(role="operator"),
                            json={"provider": "vllm", "refresh": True}).json()
     assert auth["status"] == "auth_error" and auth["label"] == "Error de autenticación"
 
 
 def test_routing_is_persisted_and_audited(api_client, fake_supabase):
+    # a fresh install follows the usage order: the backup works without choosing anything
+    assert api_client.get("/api/llm/routing", headers=auth_headers()).json()["default_provider"] == "auto"
+    api_client.put("/api/llm/routing", headers=auth_headers(), json={"default_provider": "cloud", "auto_order": ["cloud"]})
     res = api_client.put("/api/llm/routing", headers=auth_headers(),
                          json={"default_provider": "auto", "auto_order": ["vllm", "cloud"], "health_ttl_seconds": 15})
     assert res.status_code == 200 and res.json()["auto_order"] == ["vllm", "cloud"]
     catalog = api_client.get("/api/llm/catalog", headers=auth_headers(role="operator")).json()
     assert catalog["routing"]["default_provider"] == "auto"
     assert catalog["default_selection"] == {"provider": "auto", "model": None}
-    assert fake_supabase.audit("llm.routing_updated")[0]["context"]["changes"]["default_provider"]["despues"] == "auto"
+    changes = [e["context"]["changes"] for e in fake_supabase.audit("llm.routing_updated")]
+    assert {"antes": "cloud", "despues": "auto"} in [c.get("default_provider") for c in changes]
 
 
 def test_a_users_saved_choice_is_their_default(api_client):

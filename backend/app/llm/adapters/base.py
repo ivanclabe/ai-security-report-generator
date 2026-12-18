@@ -11,7 +11,7 @@ from abc import ABC, abstractmethod
 import httpx
 from langchain_core.language_models.chat_models import BaseChatModel
 
-from app.llm.errors import classify_error, safe_error_message
+from app.llm.errors import classify_error, explain_probe_failure
 from app.llm.types import (
     HealthResult,
     HealthStatus,
@@ -89,7 +89,7 @@ class ProviderAdapter(ABC):
             status = classify_error(exc) or HealthStatus.UNAVAILABLE
             return HealthResult(
                 kind, status, latency_ms=int((time.monotonic() - started) * 1000),
-                detail=safe_error_message(exc), model=model,
+                detail=explain_probe_failure(exc), model=model,
             )
         latency = int((time.monotonic() - started) * 1000)
         if models and model not in models:

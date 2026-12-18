@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { IconCheckCircle, IconLogout, IconMonitor, IconMoon, IconSun, IconUser } from "../components/icons";
 import { LLMSelector } from "../components/llm/LLMSelector";
-import { SettingsTabs } from "../components/SettingsTabs";
 import { Alert } from "../components/ui/Alert";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -69,8 +68,8 @@ export function SettingsPage() {
   return (
     <Page width="narrow">
       <PageHeader
-        title="Configuración"
-        description="Tus preferencias personales. Se guardan en tu cuenta y te siguen en cualquier equipo."
+        title="Preferencias"
+        description="Se guardan en tu cuenta y te siguen en cualquier equipo."
         actions={
           <span className="flex items-center gap-1.5 text-xs text-fg-subtle" aria-live="polite">
             {isSaving ? (
@@ -85,7 +84,6 @@ export function SettingsPage() {
           </span>
         }
       />
-      <SettingsTabs />
       {error && <Alert tone="danger" className="mb-4">{error}</Alert>}
 
       <div className="space-y-5">

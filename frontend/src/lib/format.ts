@@ -1,17 +1,19 @@
-const dateTime = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" });
-const dateOnly = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" });
+const time = new Intl.DateTimeFormat("es-CO", { timeStyle: "short" });
+const month = new Intl.DateTimeFormat("es-CO", { month: "short" });
+/** "3 dic 2026": a month in words is never mistaken for a day. */
+const dayText = (d: Date) => `${d.getDate()} ${month.format(d).replace(".", "")} ${d.getFullYear()}`;
 const relative = new Intl.RelativeTimeFormat("es", { numeric: "auto" });
 
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : dateTime.format(date);
+  return Number.isNaN(date.getTime()) ? value : `${dayText(date)}, ${time.format(date)}`;
 }
 
 export function formatDate(value: string | null | undefined): string {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : dateOnly.format(date);
+  return Number.isNaN(date.getTime()) ? value : dayText(date);
 }
 
 export function formatRelative(value: string | null | undefined): string {

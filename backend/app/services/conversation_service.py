@@ -1,8 +1,10 @@
+import asyncio
 import logging
 import time
 from collections.abc import AsyncIterator
 from typing import Any
 
+import anyio
 from langchain_core.callbacks import get_usage_metadata_callback
 
 from app.ingestion.errors import SourceConfigError, SourceError
@@ -150,7 +152,10 @@ class ConversationService:
         user: CurrentUser | None = None,
         llm: LLMSelection | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
-        await self._conversations.add_message(conversation_id, "user", user_message)
+        # Retrying a request that was stopped or cut off: it is already the last message, do not save it twice.
+        last = await self._conversations.last_message(conversation_id)
+        if not (last and last["role"] == "user" and last["content"] == user_message):
+            await self._conversations.add_message(conversation_id, "user", user_message)
 
         # Which provider/model answers this turn (pre-flight checked; AUTO may fall back).
         try:
@@ -198,6 +203,19 @@ class ConversationService:
                     }
                 for llm_event in run.drain_events():  # a provider switch mid-run
                     yield llm_event
+        except (asyncio.CancelledError, GeneratorExit):
+            # "Detener", or the page was closed: close the execution, or it stays "running" forever.
+            # Shielded because this task is already cancelled -- any plain await would raise again.
+            with anyio.CancelScope(shield=True):
+                await self._safe_finish_execution(
+                    execution_id,
+                    status="error",
+                    errors=["Respuesta detenida por el usuario o conexión cerrada antes de terminar."],
+                    duration_ms=int((time.monotonic() - started_at) * 1000),
+                    usage_metadata=usage_cb.usage_metadata,
+                    llm=run.summary(),
+                )
+            raise
         except Exception as exc:  # noqa: BLE001 - surfaced to the user as a chat error, not swallowed
             usage_cb_ctx.__exit__(None, None, None)
             for llm_event in run.drain_events():

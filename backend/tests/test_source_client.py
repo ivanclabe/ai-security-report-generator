@@ -271,7 +271,7 @@ async def test_unreachable_host_suggests_checking_vpn_and_the_configured_address
 
     with pytest.raises(SourceUnavailableError) as excinfo:
         await client.fetch(_alarms(client))
-    assert "VPN" in str(excinfo.value) and "SOURCE_BASE_URL" in str(excinfo.value)
+    assert "VPN" in str(excinfo.value) and "Fuente de Datos" in str(excinfo.value)
 
 
 async def test_untrusted_certificate_points_to_the_ca_bundle_setting(server):

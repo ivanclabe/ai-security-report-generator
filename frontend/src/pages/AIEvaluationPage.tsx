@@ -1,12 +1,11 @@
 import { Fragment, useEffect, useState } from "react";
 import { IconBeaker, IconPlus, IconTrash } from "../components/icons";
-import { SettingsTabs } from "../components/SettingsTabs";
 import { Alert } from "../components/ui/Alert";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
-import { Page, PageHeader } from "../components/ui/PageHeader";
+import { AdminPage } from "../layout/SectionPage";
 import { Spinner } from "../components/ui/Spinner";
 import { formatDateTime, formatDuration } from "../lib/format";
 import * as api from "../services/api";
@@ -45,7 +44,7 @@ function ResultsTable({ evaluation }: { evaluation: Evaluation }) {
             {results.map((r, i) => (
               <th scope="col" key={i} className="text-right">
                 <span className="block normal-case tracking-normal text-fg">{PROVIDER_LABELS[r.provider]}</span>
-                <span className="block max-w-[12rem] truncate font-mono text-[11px] normal-case tracking-normal" title={r.model ?? r.requested_model ?? ""}>
+                <span className="block max-w-[12rem] truncate font-mono text-xs normal-case tracking-normal" title={r.model ?? r.requested_model ?? ""}>
                   {r.model ?? r.requested_model ?? "predeterminado"}
                 </span>
                 {i === 0 && <span className="block text-[10px] normal-case">línea base</span>}
@@ -187,9 +186,7 @@ export function AIEvaluationPage() {
 
   const providers = catalog?.providers ?? [];
   return (
-    <Page width="wide">
-      <PageHeader title="Configuración" description="Compara proveedores y modelos con los mismos casos para comprobar que cambiar de IA no degrada el informe." />
-      <SettingsTabs />
+    <AdminPage description="Compara proveedores y modelos con los mismos casos para comprobar que cambiar de IA no empeora el informe.">
       <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
         <div className="space-y-5">
           <Card>
@@ -323,6 +320,6 @@ export function AIEvaluationPage() {
           )}
         </Card>
       </div>
-    </Page>
+    </AdminPage>
   );
 }

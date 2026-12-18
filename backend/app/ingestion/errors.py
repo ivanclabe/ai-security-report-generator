@@ -22,5 +22,9 @@ class SourceUnavailableError(SourceError):
     """The source could not be reached (network/VPN, wrong IP, timeout, TLS, 5xx)."""
 
 
+class SourceUnreachableError(SourceUnavailableError):
+    """No connection was ever established (VPN down, wrong IP, TLS): nothing was sent, credentials included."""
+
+
 class SourceFormatError(SourceError):
     """The source answered, but not with the data we asked for (HTML instead of CSV, wrong company, ...)."""

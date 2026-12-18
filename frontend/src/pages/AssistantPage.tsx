@@ -1,40 +1,27 @@
 import { useEffect, useState } from "react";
 import { ChatWindow } from "../components/ChatWindow";
 import { ConversationList } from "../components/ConversationList";
-import { IconMessage } from "../components/icons";
 import { useConversationStore } from "../store/useConversationStore";
 
 export function AssistantPage() {
   const loadConversations = useConversationStore((s) => s.loadConversations);
-  const conversations = useConversationStore((s) => s.conversations);
-  const activeId = useConversationStore((s) => s.activeConversationId);
-  const [showList, setShowList] = useState(false);
-  const active = conversations.find((c) => c.id === activeId);
+  const [showList, setShowList] = useState(false); // on a phone, one or the other
 
   useEffect(() => {
-    loadConversations().catch(() => {});
+    loadConversations().catch(() => {}); // the list says it, with a retry
   }, [loadConversations]);
 
   return (
     <div className="flex h-full">
+      <h1 className="sr-only">Asistente</h1>
       <aside
-        className={`${showList ? "flex" : "hidden"} w-full shrink-0 flex-col border-r border-line bg-surface md:flex md:w-72`}
+        className={`${showList ? "flex" : "hidden"} w-full shrink-0 flex-col border-r border-line md:flex md:w-[17.5rem]`}
         aria-label="Historial de conversaciones"
       >
-        <ConversationList onSelect={() => setShowList(false)} />
+        <ConversationList onClose={() => setShowList(false)} />
       </aside>
-      <section className={`${showList ? "hidden" : "flex"} min-w-0 flex-1 flex-col md:flex`}>
-        <div className="flex items-center gap-2 border-b border-line bg-surface px-4 py-2 md:hidden">
-          <button
-            onClick={() => setShowList(true)}
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-fg-muted hover:bg-surface-2"
-          >
-            <IconMessage className="h-3.5 w-3.5" aria-hidden="true" />
-            Conversaciones
-          </button>
-          <span className="truncate text-xs text-fg-subtle">{active?.title || ""}</span>
-        </div>
-        <ChatWindow />
+      <section className={`${showList ? "hidden" : "flex"} min-w-0 flex-1 flex-col md:flex`} aria-label="Conversación">
+        <ChatWindow onShowList={() => setShowList(true)} />
       </section>
     </div>
   );

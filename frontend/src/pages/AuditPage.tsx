@@ -5,7 +5,7 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
-import { Page, PageHeader } from "../components/ui/PageHeader";
+import { AdminPage } from "../layout/SectionPage";
 import { LoadingBlock } from "../components/ui/Spinner";
 import { ACTION_LABELS, MODULE_LABELS, RESULT_LABELS, formatDateTime } from "../lib/format";
 import * as api from "../services/api";
@@ -79,21 +79,18 @@ export function AuditPage() {
   }
 
   return (
-    <Page width="wide">
-      <PageHeader
-        eyebrow="Administración"
-        title="Auditoría"
-        description="Registro inalterable de las acciones relevantes: quién, qué, cuándo, desde dónde y con qué resultado."
-        actions={
-          <Button variant="secondary" onClick={exportCsv} loading={isExporting} icon={<IconDownload className="h-4 w-4" />}>
-            Exportar CSV
-          </Button>
-        }
-      />
+    <AdminPage
+      description="Registro inalterable de las acciones relevantes: quién, qué, cuándo, desde dónde y con qué resultado."
+      actions={
+        <Button variant="secondary" onClick={exportCsv} loading={isExporting} icon={<IconDownload className="h-4 w-4" />}>
+          Exportar CSV
+        </Button>
+      }
+    >
 
       <Card>
-        <div className="grid gap-2 border-b border-line p-3 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto_auto_auto]">
-          <label className="relative">
+        <div className="grid gap-2 border-b border-line p-3 sm:grid-cols-2 lg:grid-cols-5">
+          <label className="relative sm:col-span-full">
             <span className="sr-only">Buscar</span>
             <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fg-subtle" />
             <input
@@ -190,7 +187,7 @@ export function AuditPage() {
                           <td className="max-w-[14rem] truncate">{entry.actor_email ?? <span className="text-fg-subtle">Sistema</span>}</td>
                           <td>
                             <p>{ACTION_LABELS[entry.action] ?? entry.action}</p>
-                            <p className="font-mono text-[11px] text-fg-subtle">{entry.action}</p>
+                            <p className="font-mono text-xs text-fg-subtle">{entry.action}</p>
                           </td>
                           <td className="whitespace-nowrap text-fg-muted">{MODULE_LABELS[entry.module] ?? entry.module}</td>
                           <td>
@@ -216,7 +213,7 @@ export function AuditPage() {
                                   <dd>{entry.resource_type ?? "—"}</dd>
                                 </div>
                               </dl>
-                              <pre className="mt-2 max-h-64 overflow-auto rounded-lg border border-line bg-surface p-3 font-mono text-[11px] text-fg">
+                              <pre className="mt-2 max-h-64 overflow-auto rounded-lg border border-line bg-surface p-3 font-mono text-xs text-fg">
                                 {JSON.stringify(entry.context, null, 2)}
                               </pre>
                             </td>
@@ -247,6 +244,6 @@ export function AuditPage() {
           </div>
         )}
       </Card>
-    </Page>
+    </AdminPage>
   );
 }

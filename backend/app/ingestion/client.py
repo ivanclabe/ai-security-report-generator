@@ -49,11 +49,15 @@ from app.ingestion.errors import (
     SourceError,
     SourceFormatError,
     SourceUnavailableError,
+    SourceUnreachableError,
 )
-from app.ingestion.login_form import find_login_form
+from app.ingestion.login_form import find_login_form, login_failure_reason
 from app.ingestion.requests import SourceRequest
 
 logger = logging.getLogger(__name__)
+
+# Reaching the server takes milliseconds when there is a route to it; only its answers are slow.
+_CONNECT_TIMEOUT_SECONDS = 10.0
 
 
 def _asks_for_basic_auth(response: httpx.Response) -> bool:
@@ -83,6 +87,10 @@ class SourceClient:
     def config(self) -> SourceConfig:
         return self._config
 
+    @property
+    def _connect_timeout(self) -> float:
+        return min(_CONNECT_TIMEOUT_SECONDS, self._config.timeout_seconds)
+
     async def reconfigure(self, config: SourceConfig) -> None:
         """Point the client at a new address/credentials (saved from the app). The current
         session is dropped: its cookie belongs to the old server or the old account."""
@@ -107,7 +115,7 @@ class SourceClient:
             if self._client is None:
                 self._client = httpx.AsyncClient(
                     verify=self._config.tls_verify,
-                    timeout=httpx.Timeout(self._config.timeout_seconds),
+                    timeout=httpx.Timeout(self._config.timeout_seconds, connect=self._connect_timeout),
                     follow_redirects=False,
                     headers={
                         "Accept": "text/csv, application/json;q=0.9, */*;q=0.5",
@@ -122,6 +130,7 @@ class SourceClient:
         host = self._config.host
         renewed_session = False
         logged_in_with_form = False
+        login_html, login_response = "", None
 
         for _ in range(5):  # hard bound: initial try + Basic challenge + one renewal + one form login + its retry
             client = await self._get_client()
@@ -149,14 +158,12 @@ class SourceClient:
 
             login_page = await self._login_page_behind(client, response)
             if login_page is not None:
-                if logged_in_with_form:
-                    raise SourceAuthenticationError(
-                        f"{host} rechazó el inicio de sesión (sigue mostrando el formulario de login). "
-                        "Verifica SOURCE_USERNAME / SOURCE_PASSWORD."
-                    )
+                if login_response is not None:
+                    raise self._login_failure(request, login_html, login_response, login_page[1])
                 if self._authenticated:
                     logger.info("Fuente %s: sesión expirada (página de login); iniciando sesión de nuevo", host)
-                await self._login_with_form(client, *login_page)
+                login_html = login_page[1]
+                login_response = await self._login_with_form(client, *login_page)
                 logged_in_with_form = True
                 continue
             break
@@ -206,7 +213,7 @@ class SourceClient:
             return None
         return str(page.url), text
 
-    async def _login_with_form(self, client: httpx.AsyncClient, page_url: str, page_html: str) -> None:
+    async def _login_with_form(self, client: httpx.AsyncClient, page_url: str, page_html: str) -> httpx.Response:
         host = self._config.host
         form = find_login_form(page_html, page_url)
         if form is None:  # pragma: no cover - _login_page_behind only returns pages with a form
@@ -224,7 +231,38 @@ class SourceClient:
             raise SourceAuthenticationError(
                 f"{host} rechazó el inicio de sesión (HTTP {response.status_code}). Verifica SOURCE_USERNAME / SOURCE_PASSWORD."
             )
-        logger.info("Fuente %s: sesión iniciada por formulario", host)
+        logger.info("Fuente %s: formulario de login enviado (HTTP %s)", host, response.status_code)
+        return response
+
+    def _login_failure(
+        self, request: SourceRequest, login_html: str, login_response: httpx.Response, login_html_again: str
+    ) -> SourceAuthenticationError:
+        """Why the source still asks to log in after the form was submitted, in its own words when
+        it gives any: a wrong password, a locked account and a page the account may not open need
+        different fixes."""
+        host = self._config.host
+        secrets = (self._config.password, self._config.username)
+        # the reason is in the answer itself, or on the login page it redirects back to
+        reason = login_failure_reason(login_html, decode_source_text(login_response.content), secrets) or (
+            login_failure_reason(login_html, login_html_again, secrets)
+        )
+        says = f" La fuente respondió: «{reason}»." if reason else ""
+
+        target = urlsplit(login_response.headers.get("location", "")).path if login_response.is_redirect else ""
+        if target and "login" not in target.lower():
+            return SourceAuthenticationError(
+                f"{host} no rechazó el usuario ni la contraseña (continuó a '{target}'), pero volvió a pedir el inicio "
+                f"de sesión al abrir '{urlsplit(request.url).path}'.{says} Comprueba que esa cuenta tenga permiso para "
+                "abrir esa página."
+            )
+        if login_response.status_code >= 400:
+            return SourceAuthenticationError(
+                f"{host} no aceptó el inicio de sesión (HTTP {login_response.status_code}).{says}"
+            )
+        return SourceAuthenticationError(
+            f"{host} rechazó el inicio de sesión con ese usuario y contraseña.{says} "
+            "Revísalos en Fuente de Datos."
+        )
 
     async def _send(
         self, client: httpx.AsyncClient, url: str, params: dict[str, str] | None = None
@@ -240,8 +278,8 @@ class SourceClient:
             response = await client.get(url, params=params, auth=auth)
         except httpx.ConnectTimeout as exc:
             # never got a TCP connection: almost always VPN/network, not a slow query
-            raise SourceUnavailableError(
-                f"Tiempo de espera agotado ({self._config.timeout_seconds:g}s) intentando conectar con {host}: el "
+            raise SourceUnreachableError(
+                f"Tiempo de espera agotado ({self._connect_timeout:g}s) intentando conectar con {host}: el "
                 "servidor no es alcanzable desde el backend. Verifica la conexión a la VPN/red del cliente y la "
                 "dirección configurada en Fuente de Datos."
             ) from exc
@@ -253,12 +291,12 @@ class SourceClient:
             ) from exc
         except httpx.ConnectError as exc:
             if self._is_certificate_error(exc):
-                raise SourceUnavailableError(
+                raise SourceUnreachableError(
                     f"No se pudo verificar el certificado TLS de {host}. Si es un servidor interno con CA propia, "
                     "apunta SOURCE_CA_BUNDLE a esa CA (o, solo en redes de confianza, SOURCE_VERIFY_TLS=false)."
                 ) from exc
-            raise SourceUnavailableError(
-                f"No se pudo conectar a {host}. Verifica la red/VPN y que SOURCE_BASE_URL sea la dirección correcta."
+            raise SourceUnreachableError(
+                f"No se pudo conectar a {host}. Verifica la red/VPN y la dirección configurada en Fuente de Datos."
             ) from exc
         except httpx.HTTPError as exc:
             raise SourceUnavailableError(f"Error de red consultando {host} ({type(exc).__name__}).") from exc

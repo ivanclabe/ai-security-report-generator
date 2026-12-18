@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { StreamEvent } from "../types";
 
 vi.mock("../services/api", () => ({
-  createConversation: vi.fn(async () => ({ id: "conv-1", title: null, created_at: "now" })),
+  createConversation: vi.fn(async (title?: string) => ({ id: "conv-1", title: title ?? null, created_at: "now" })),
   listConversations: vi.fn(async () => []),
   getConversation: vi.fn(async () => ({ id: "conv-1", title: null, created_at: "now", messages: [] })),
   sendMessage: vi.fn(
@@ -29,9 +29,8 @@ describe("useConversationStore.sendUserMessage", () => {
       activeConversationId: null,
       messagesByConversation: {},
       latestReportByConversation: {},
-      isStreaming: false,
-      progressMessage: null,
-      error: null,
+      turns: {},
+      failures: {},
     });
   });
 
@@ -40,12 +39,13 @@ describe("useConversationStore.sendUserMessage", () => {
 
     const state = useConversationStore.getState();
     expect(state.activeConversationId).toBe("conv-1");
+    expect(state.conversations[0].title).toBe("Generate a report for ACME."); // named after its first message
     const messages = state.messagesByConversation["conv-1"];
     expect(messages).toHaveLength(2);
     expect(messages[0]).toMatchObject({ role: "user", content: "Generate a report for ACME." });
     expect(messages[1]).toMatchObject({ role: "assistant", content: "Your report is ready." });
     expect(messages[1].report?.report_id).toBe("report-1");
     expect(state.latestReportByConversation["conv-1"]?.version).toBe(1);
-    expect(state.isStreaming).toBe(false);
+    expect(state.turns).toEqual({});
   });
 });

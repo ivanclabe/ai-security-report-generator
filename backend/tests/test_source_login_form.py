@@ -6,7 +6,7 @@ from datetime import datetime
 import pytest
 
 from app.ingestion.errors import SourceAuthenticationError
-from app.ingestion.login_form import find_login_form
+from app.ingestion.login_form import find_login_form, login_failure_reason
 from app.ingestion.requests import build_alarms_request
 from tests.source_fakes import (
     TEST_PASSWORD,
@@ -81,7 +81,22 @@ async def test_rejected_form_login_fails_once_without_looping(server):
         await client.fetch(_alarms(client))
 
     assert len(server.login_posts) == 1  # one attempt only: never lock the service account
-    assert "SOURCE_PASSWORD" in str(excinfo.value) and "wrong-password" not in str(excinfo.value)
+    # the source's own words, not a guess
+    assert "Usuario o clave incorrectos" in str(excinfo.value) and "wrong-password" not in str(excinfo.value)
+
+
+async def test_login_accepted_but_the_page_still_asks_to_log_in_does_not_blame_the_password(server):
+    client = build_client(server)
+    # the POST succeeds and redirects to the panel, but the session does not open the export
+    server.valid_sessions = type("NoSessions", (set,), {"add": lambda self, session: None})()
+
+    with pytest.raises(SourceAuthenticationError) as excinfo:
+        await client.fetch(_alarms(client))
+
+    message = str(excinfo.value)
+    assert "no rechazó el usuario ni la contraseña" in message and "panel.php" in message
+    assert "detallado_alarmas.php" in message
+    assert len(server.login_posts) == 1
 
 
 async def test_credentials_are_never_posted_to_another_host(server):
@@ -127,3 +142,11 @@ def test_form_reader_takes_action_hidden_fields_and_the_right_inputs():
 def test_pages_without_a_password_field_are_not_login_forms():
     assert find_login_form("<form><input name='q'></form>", "http://x/") is None
     assert find_login_form("<html><body>password reset info</body></html>", "http://x/") is None
+
+
+def test_failure_reason_is_the_new_text_only_and_masks_what_was_submitted():
+    before = "<body><h1>Iniciar sesión</h1><form><input type='password' name='p'></form></body>"
+    after = "<body><h1>Iniciar sesión</h1><p>Cuenta ana bloqueada</p><script>x()</script><form></form></body>"
+    assert login_failure_reason(before, after, ("s3cret", "ana")) == "Cuenta ••• bloqueada"
+    assert login_failure_reason(before, before) == ""
+    assert login_failure_reason(before, "") == ""

@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 
 from app.auth import require_admin, require_user
 from app.llm.registry import get_adapter, vendor_catalog
+from app.llm.errors import explain_probe_failure
 from app.llm.types import (
     HEALTH_LABELS,
     PROVIDER_LABELS,
@@ -263,14 +264,10 @@ async def refresh_models(kind: ProviderName, _: CurrentUser = Depends(require_ad
     try:
         models = [m.id for m in await adapter.list_models(dataclasses.replace(settings, enabled=True))]
     except Exception as exc:  # noqa: BLE001 - reported to the admin, classified
-        from app.llm.errors import classify_error, safe_error_message
-
-        status = classify_error(exc)
-        detail = safe_error_message(exc)
+        detail = explain_probe_failure(exc)
         await audit.record("llm.models_refreshed", module="ia", result="failure", resource_type="llm_provider",
                            resource_id=kind, context={"error": detail})
-        label = HEALTH_LABELS[status] if status else "Error"
-        raise HTTPException(status_code=502, detail=f"No se pudieron obtener los modelos: {label}. {detail}") from None
+        raise HTTPException(status_code=502, detail=f"No se pudieron obtener los modelos. {detail}") from None
     await llm_settings.save_discovered_models(provider, models)
     await audit.record("llm.models_refreshed", module="ia", resource_type="llm_provider", resource_id=kind,
                        context={"count": len(models), "latency_ms": int((time.monotonic() - started) * 1000)})
