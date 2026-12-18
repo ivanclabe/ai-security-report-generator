@@ -28,14 +28,6 @@ def _make_narrative():
     from app.services.report.narrative import ReportNarrative
 
     return ReportNarrative(
-        objective="Evaluar la postura de seguridad.",
-        inventory_summary="Inventario estable.",
-        siem_summary="Actividad normal.",
-        network_summary="Actividad normal.",
-        email_summary="Actividad normal.",
-        threat_intel_summary="Sin novedades.",
-        compromise_indicators_summary="Sin novedades.",
-        highlighted_activities=["Sin novedades."],
         recommendations=[KeyFinding(statement="Reforzar monitoreo.", evidence=EvidenceRef(source_alarm_numbers=[]))],
     )
 

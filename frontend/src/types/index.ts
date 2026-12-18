@@ -28,8 +28,59 @@ export interface RecentReport {
   title: string | null;
   version: number;
   format: string;
-  section_count: number;
   created_at: string;
+}
+
+/** A request made with the form that ended without a report. */
+export interface FailedRun {
+  run_id: string;
+  created_at: string;
+  /** What was asked for, as it was sent (empty values are null). */
+  request: { [K in keyof Omit<GenerateReportRequest, "llm">]?: GenerateReportRequest[K] | null };
+  error: string | null;
+}
+
+/** What a version of a report was generated with. null = it was not recorded. */
+export interface ReportVersionDetails {
+  version: number;
+  created_at: string;
+  title: string | null;
+  format: string;
+  /** null = the built-in design. */
+  template: { name: string | null; deleted: boolean } | null;
+  change_summary: string | null;
+  run: {
+    mode: "deterministic" | "conversational";
+    llm: {
+      provider: string | null;
+      vendor: string | null;
+      model: string | null;
+      requested_provider: string | null;
+      fallback_used: boolean;
+      fallback_reason: string | null;
+      input_tokens: number | null;
+      output_tokens: number | null;
+      latency_ms: number | null;
+    };
+    request: {
+      start_date: string | null;
+      end_date: string | null;
+      audience: string | null;
+      focus_categories: string[] | null;
+      risk_level_filter: string[] | null;
+      report_requirements: string | null;
+    };
+    generated_by: string | null;
+    duration_ms: number | null;
+    estimated_cost_usd: number | null;
+    system_version: string | null;
+  } | null;
+}
+
+export interface ReportDetails {
+  report_id: string;
+  company: string | null;
+  versions: ReportVersionDetails[];
 }
 
 export interface ProgressEvent {

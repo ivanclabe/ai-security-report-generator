@@ -96,7 +96,7 @@ frontend.
 Dado el mismo `ReportRequest` y los mismos datos de origen: **la estructura, las tablas, las cifras
 y qué alarmas se citan son 100% deterministas** — ningún paso de `run_deterministic()` depende de
 una decisión del LLM sobre *qué* hacer (a diferencia del chat, donde `understand_request` sí
-decide). La **prosa narrativa** (los 7 párrafos cortos que escribe `generate_narrative`) puede
+decide). Las **recomendaciones** (lo único que escribe `generate_narrative`) pueden
 variar levemente en su redacción entre dos ejecuciones idénticas, porque sigue siendo una llamada a
 un modelo con muestreo — esto ya era cierto para el flujo conversacional y no es una limitación
 nueva de esta fase. Se documenta explícitamente en vez de sobre-prometer "reproducible" a nivel de

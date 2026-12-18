@@ -188,6 +188,9 @@ export function TemplateUpload({ onClose, onUploaded }: { onClose: () => void; o
           {(props) => <input {...props} type="text" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className="field-input" />}
         </Field>
         <Disclosure title="Marcadores" summary="Escríbelos en el Word para decir dónde va cada dato. Son opcionales.">
+          <p className="mb-4 text-sm text-fg-muted">
+            El recuadro de código, página, versión, fecha y clasificación se añade solo al pie de página, salvo que tu plantilla ya lo tenga.
+          </p>
           <Markers />
           <Button
             size="sm"

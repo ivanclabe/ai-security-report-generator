@@ -23,7 +23,7 @@ from pathlib import Path
 
 from docx import Document
 from docx.enum.section import WD_SECTION
-from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_TAB_ALIGNMENT, WD_TAB_LEADER
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -308,32 +308,35 @@ def _style_document(document: Document) -> None:
     section.footer_distance = Inches(0.35)
 
 
-def _footer_box(footer, spec: ReportSpecification) -> None:
-    """The client template's control box: CÓDIGO/PÁGINA, value row (page x de y),
-    VERSIÓN/FECHA, value row, classification across both columns."""
+def draw_control_box(footer, spec: ReportSpecification) -> None:
+    """The client template's control box, below whatever the footer already has: CÓDIGO/PÁGINA,
+    value row (page x de y), VERSIÓN/FECHA, value row, classification across both columns."""
     dc = spec.document_control
-    for paragraph in footer.paragraphs:
-        paragraph.text = ""
     table = footer.add_table(rows=5, cols=2, width=Inches(2.55))
     table.style = "Table Grid"
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
-    rows = [("CÓDIGO", "PÁGINA", True), (dc.codigo_documento, None, False), ("VERSIÓN", "FECHA", True),
-            (dc.version_plantilla, dc.fecha_plantilla, False)]
-    for i, (left, right, bold) in enumerate(rows):
-        cells = table.rows[i].cells
-        _cell_text(cells[0], left, bold=bold, size=7.5 if bold else 7, align="center", font="Calibri")
-        if right is None:
-            cells[1].text = ""
-            paragraph = cells[1].paragraphs[0]
-            paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            paragraph.paragraph_format.space_after = Pt(0)
+    table.rows[4].cells[0].merge(table.rows[4].cells[1])
+
+    def write(row: int, col: int, text: str | None, bold: bool) -> None:
+        cell = table.cell(row, col)
+        cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+        paragraph = cell.paragraphs[0]
+        paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        spacing = paragraph.paragraph_format
+        spacing.space_before = spacing.space_after = Pt(1.5)
+        spacing.line_spacing = 1.0  # the body's wider spacing pushes the text against the border
+        if text is None:
             _add_field(paragraph, "PAGE", size=7, placeholder="1")
             _font(paragraph.add_run(" de "), size=7)
             _add_field(paragraph, "NUMPAGES", size=7, placeholder="1")
         else:
-            _cell_text(cells[1], right, bold=bold, size=7.5 if bold else 7, align="center", font="Calibri")
-    merged = table.rows[4].cells[0].merge(table.rows[4].cells[1])
-    _cell_text(merged, dc.clasificacion, bold=True, size=7.5, align="center", font="Calibri")
+            _font(paragraph.add_run(text), name="Calibri", size=7.5 if bold else 7, bold=bold)
+
+    for row, (left, right, bold) in enumerate([("CÓDIGO", "PÁGINA", True), (dc.codigo_documento, None, False),
+                                               ("VERSIÓN", "FECHA", True), (dc.version_plantilla, dc.fecha_plantilla, False)]):
+        write(row, 0, left, bold)
+        write(row, 1, right, bold)
+    write(4, 0, dc.clasificacion, True)
     _widths(table, [1.27, 1.27])
 
 
@@ -830,7 +833,7 @@ def build_document(spec: ReportSpecification, output_path: Path) -> Path:
     # Front matter: no header band; the cover has neither header nor footer.
     front = document.sections[0]
     front.different_first_page_header_footer = True
-    _footer_box(front.footer, spec)
+    draw_control_box(front.footer, spec)
     _cover(document, spec)
     _table_of_contents(document, spec)
     _document_control(document, spec)

@@ -10,6 +10,9 @@ and the data decides what it says. Two kinds of file work:
   margins are used. The text is removed from the stored copy, so nothing written for another
   client or period can end up in a new report.
 
+Either way the footer gets the control box (code, page, version, date, classification) unless the
+template's header or footer already has that data.
+
 An uploaded file is untrusted: `prepare` accepts it only as a plain document (no macros, embedded
 objects or links to outside content) and stores a cleaned copy, never the original bytes.
 """
@@ -242,6 +245,7 @@ def _strip_body(document) -> None:
 def build_on_template(spec: ReportSpecification, template_path: Path, output_path: Path) -> Path:
     document = Document(str(template_path))
     _complete(document)
+    has_control_data = _has_control_data(document)  # before its markers become plain values
     _fill_text_markers(document, spec)
     blocks: dict[str, Callable] = {
         "contenido": builder.draw_chapters,
@@ -273,6 +277,9 @@ def build_on_template(spec: ReportSpecification, template_path: Path, output_pat
         if "contenido" not in places:
             draw([_page_break, builder.draw_chapters])
 
+    if not has_control_data:
+        draw([_control_box])
+
     properties = document.core_properties
     properties.title, properties.author = spec.document_control.titulo, spec.document_control.autor
     properties.last_modified_by = properties.comments = properties.keywords = properties.subject = ""
@@ -290,6 +297,30 @@ def _story_parts(document) -> Iterator:
         if rel.reltype in (RT.HEADER, RT.FOOTER) and rel.target_part.partname not in seen:
             seen.add(rel.target_part.partname)
             yield rel.target_part
+
+
+def _has_control_data(document) -> bool:
+    """Whether the template's own header or footer already says which form this is -- last month's
+    report brings its box, others write it their way. Then a second box would only repeat it."""
+    text = " ".join(_text_of(p) for part in _story_parts(document) if part is not document.part
+                    for p in part.element.iter(qn("w:p")))
+    return re.search(r"codigo(?!_postal)|clasificacion", _normalized(text)) is not None
+
+
+def _control_box(document, spec: ReportSpecification) -> None:
+    """The control box in every page's footer. A template that treats its first page apart (a cover)
+    keeps that page as it is."""
+    drawn = set()
+    for index, section in enumerate(document.sections):
+        footers = [section.footer]
+        if document.settings.odd_and_even_pages_header_footer:
+            footers.append(section.even_page_footer)
+        for footer in footers:
+            if index and footer.is_linked_to_previous:
+                continue
+            if footer.part.partname not in drawn:  # two sections can share one footer
+                drawn.add(footer.part.partname)
+                builder.draw_control_box(footer, spec)
 
 
 def _texts(p) -> list:
@@ -522,9 +553,6 @@ def example() -> bytes:
     section = document.sections[0]
     section.different_first_page_header_footer = True
     section.header.paragraphs[0].text = "{{empresa}}\t\t{{periodo}}"
-    footer = section.footer.paragraphs[0]
-    footer.add_run("{{codigo}} · {{clasificacion}}\t\tPágina ")
-    builder._add_field(footer, "PAGE", placeholder="1")
 
     def line(text: str, size: float, *, before: float = 0, bold: bool = False) -> None:
         paragraph = document.add_paragraph()

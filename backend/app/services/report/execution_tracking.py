@@ -59,6 +59,7 @@ async def finish_execution(
     duration_ms: int | None = None,
     usage_metadata: dict | None = None,
     llm: dict | None = None,
+    request: ReportRequest | None = None,
 ) -> None:
     update: dict = {
         "status": status,
@@ -67,6 +68,8 @@ async def finish_execution(
         "error_messages": errors or [],
         "completed_at": now_iso(),
     }
+    if request:
+        update["request_params"] = request.model_dump(mode="json")
     if company_id:
         update["company_id"] = company_id
     if llm:
@@ -76,7 +79,7 @@ async def finish_execution(
         update["fallback_used"] = bool(llm.get("fallback_used"))
         last = (llm.get("fallbacks") or [None])[-1]
         update["fallback_reason"] = last.get("reason") if last else None
-        update["llm_metrics"] = {k: llm.get(k) for k in ("requested_provider", "calls", "failed_calls", "latency_ms",
+        update["llm_metrics"] = {k: llm.get(k) for k in ("requested_provider", "vendor", "calls", "failed_calls", "latency_ms",
                                                           "input_tokens", "output_tokens", "fallbacks")}
     if duration_ms is not None:
         update["duration_ms"] = duration_ms

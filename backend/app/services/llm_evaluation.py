@@ -12,9 +12,9 @@ comparing providers never sends client data to any of them.
 Metrics (0..1 unless stated):
 * extraction_accuracy   -- fields of the user request extracted correctly
 * severity_accuracy     -- risk level classification vs. the app's own thresholds
-* risk_identification   -- the narrative names the period's top alarm categories
+* risk_identification   -- the recommendations name the period's top alarm categories
 * recommendation_quality-- recommendations grounded in real alarm numbers, substantive
-* report_quality        -- the assembled report passes validation, narrative complete
+* report_quality        -- the report passes validation and its recommendations reach the document
 * consistency           -- same input twice -> same evidence/categories (needs >= 2 repetitions)
 * latency / errors / tokens -- from the LLM run (calls, failures, input/output tokens)
 """
@@ -138,15 +138,6 @@ async def _severity(provider: MockDataProvider, size: int, errors: list[str]) ->
     return round(correct / len(sample), 3) if sample else 0.0
 
 
-def _narrative_text(narrative) -> str:
-    parts = [
-        narrative.objective, narrative.inventory_summary, narrative.siem_summary, narrative.network_summary,
-        narrative.email_summary, narrative.threat_intel_summary, narrative.compromise_indicators_summary,
-        *narrative.highlighted_activities, *(r.statement for r in narrative.recommendations),
-    ]
-    return " ".join(p for p in parts if p)
-
-
 async def _report(provider: MockDataProvider, case: dict, errors: list[str]) -> dict | None:
     request = ReportRequest(company=case["company"], company_id=case["company_id"],
                             start_date=case["start_date"], end_date=case["end_date"])
@@ -160,7 +151,7 @@ async def _report(provider: MockDataProvider, case: dict, errors: list[str]) -> 
     spec = assemble_specification(request, collected, narrative)
     validation_errors = validate(spec, known)
 
-    text = _plain(_narrative_text(narrative))
+    text = _plain(" ".join(r.statement for r in narrative.recommendations))
     top_categories = [c for c, _ in Counter(a["category"] for a in collected.get("alerts", [])).most_common(3)]
     risk_hits = sum(_plain(c) in text for c in top_categories)
 
@@ -172,11 +163,9 @@ async def _report(provider: MockDataProvider, case: dict, errors: list[str]) -> 
     substantive = [r for r in recs if len((r.statement or "").strip()) >= 40]
     rec_quality = (len(grounded) / len(recs) * 0.6 + len(substantive) / len(recs) * 0.4) if recs else 0.0
 
-    string_fields = [narrative.objective, narrative.inventory_summary, narrative.siem_summary, narrative.network_summary,
-                     narrative.email_summary, narrative.threat_intel_summary, narrative.compromise_indicators_summary]
-    completeness = (sum(len((f or "").strip()) >= 20 for f in string_fields) + bool(narrative.highlighted_activities)
-                    + bool(recs)) / (len(string_fields) + 2)
-    report_quality = (1.0 if not validation_errors else 0.0) * 0.5 + completeness * 0.5
+    # what reaches the document: ground_recommendations drops the ones the data does not back
+    kept = len(spec.recommendations) / len(recs) if recs else 0.0
+    report_quality = (1.0 if not validation_errors else 0.0) * 0.5 + kept * 0.5
 
     cited = {n for r in recs if r.evidence for n in r.evidence.source_alarm_numbers}
     return {

@@ -201,6 +201,44 @@ def test_takes_fonts_and_color_from_the_template_but_never_the_risk_colors(tmp_p
     assert current_look.get().from_template is False  # the next built-in report is not affected
 
 
+BOX = ["CÓDIGO", "PÁGINA", "GCB-FR-14", "1 de 1", "VERSIÓN", "FECHA", "03", "23/05/2025", "SECRETO"]
+
+
+def _control_boxes(document) -> list[list[str]]:
+    """The text of each table in the document's footers, merged cells once."""
+    parts = {r.target_part for r in document.part.rels.values() if r.reltype == RT.FOOTER}
+    return [["".join(t.text for t in tc.iter(qn("w:t"))) for tc in table.iter(qn("w:tc"))]
+            for part in parts for table in part.element.iter(qn("w:tbl"))]
+
+
+def test_every_page_gets_the_control_box_but_not_the_template_s_cover(tmp_path):
+    document = _document("Portada", "{{contenido}}")
+    first = document.sections[0]
+    first.different_first_page_header_footer = True
+    first.footer.paragraphs[0].text = "Código postal 110111"  # an address is not the form's code
+    document.settings.odd_and_even_pages_header_footer = True
+    document.add_section(WD_SECTION.NEW_PAGE)  # linked to the first one: must not repeat it
+    built = _build(_bytes(document), tmp_path)
+    assert _control_boxes(built) == [BOX, BOX]  # odd and even pages
+    footer = built.sections[0].footer
+    assert footer.paragraphs[0].text == "Código postal 110111"
+    assert "PAGE" in footer.tables[0]._tbl.xml and "NUMPAGES" in footer.tables[0]._tbl.xml
+    assert not built.sections[0].first_page_footer.tables
+
+
+def test_a_second_section_with_its_own_footer_gets_the_box_too(tmp_path):
+    document = _document("{{contenido}}")
+    document.add_section(WD_SECTION.NEW_PAGE).footer.is_linked_to_previous = False
+    assert _control_boxes(_build(_bytes(document), tmp_path)) == [BOX, BOX]
+
+
+@pytest.mark.parametrize("footer", ["{{codigo}} · {{clasificacion}}", "CÓDIGO GCB-FR-14"])
+def test_a_template_with_its_own_control_data_does_not_get_a_second_box(footer, tmp_path):
+    document = _document("{{contenido}}")
+    document.sections[0].footer.paragraphs[0].text = footer
+    assert _control_boxes(_build(_bytes(document), tmp_path)) == []
+
+
 def test_light_brand_colors_are_darkened_for_white_text():
     assert readable_under_white("1F4E9E") == "1F4E9E"
     assert readable_under_white("FFD54A") != "FFD54A"
@@ -250,7 +288,7 @@ def test_upload_list_generate_and_delete(api_client, fake_supabase):
     assert version["template_id"] == f"tmpl-{key}"
     downloaded = api_client.get(f"/api/reports/{report['report_id']}/download", headers=headers)
     document = Document(io.BytesIO(downloaded.content))
-    assert "GCB-FR-14 · SECRETO" in document.sections[0].footer.paragraphs[0].text
+    assert _control_boxes(document) == [BOX]
 
     assert api_client.delete(f"/api/report-templates/{key}", headers=headers).status_code == 204
     assert not [t for t in api_client.get("/api/report-templates", headers=headers).json() if t["uploaded"]]

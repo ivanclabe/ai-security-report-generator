@@ -7,6 +7,7 @@ import type {
   Company,
   ConversationSummary,
   Evaluation,
+  FailedRun,
   GenerateReportRequest,
   LLMCatalog,
   LLMHealth,
@@ -22,6 +23,7 @@ import type {
   OpsEvent,
   PreferencesPayload,
   RecentReport,
+  ReportDetails,
   ReportInfo,
   ReportTemplate,
   RequestRecord,
@@ -138,6 +140,8 @@ export const setConversationPinned = (id: string, isPinned: boolean) =>
 export const deleteConversation = (id: string) => request<void>(`/conversations/${id}`, { method: "DELETE" });
 
 export const listRecentReports = (limit = 20) => request<RecentReport[]>(`/reports?limit=${limit}`);
+export const listFailedRuns = () => request<FailedRun[]>("/reports/failed-runs");
+export const getReportDetails = (reportId: string) => request<ReportDetails>(`/reports/${reportId}/details`);
 export const listCompanies = () => request<Company[]>("/companies");
 export const listReportTemplates = () => request<ReportTemplate[]>("/report-templates");
 

@@ -43,8 +43,7 @@ data/       companies.json (lista oficial de empresas del cliente), mitre_tactic
 
 El esqueleto de secciones del informe (`templates.py`, hoy un único template
 `csoc_mensual`) es fijo en código, no algo que el LLM decide turno a turno — el LLM solo redacta
-prosa breve y evidenciada (`ReportNarrative`) para un puñado de campos, más recomendaciones
-respaldadas por evidencia. `python-docx` construye el `.docx` final a partir de la
+las recomendaciones, respaldadas por evidencia (`ReportNarrative`). `python-docx` construye el `.docx` final a partir de la
 `ReportSpecification` validada — nunca texto libre del LLM, y nunca una cita de alarma
 fabricada (`ReportSpecification.validate_evidence` verifica cada `alarm_number` citado contra lo
 realmente recolectado). Para PDF, el `.docx` se convierte con LibreOffice en modo headless

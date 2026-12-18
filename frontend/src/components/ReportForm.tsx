@@ -1,5 +1,5 @@
 import { useReportForm } from "../hooks/useReportForm";
-import { AUDIENCES } from "../lib/constants";
+import { AUDIENCES, RISK_LEVELS } from "../lib/constants";
 import { formatLabel, longRange, shortRange } from "../lib/period";
 import { describeSelection, useLLMStore } from "../store/useLLMStore";
 import { templateLabel } from "../store/useTemplatesStore";
@@ -12,13 +12,6 @@ import { Button } from "./ui/Button";
 import { Disclosure } from "./ui/Disclosure";
 import { Field } from "./ui/Field";
 import { SegmentedControl } from "./ui/SegmentedControl";
-
-const RISK_LEVELS = [
-  { value: "Critico", label: "Crítico" },
-  { value: "Alto", label: "Alto" },
-  { value: "Medio", label: "Medio" },
-  { value: "Bajo", label: "Bajo" },
-];
 
 export function ReportForm() {
   const form = useReportForm();

@@ -10,6 +10,8 @@ vi.mock("../services/api", () => ({
   ]),
   listReportTemplates: vi.fn(async () => [{ key: "csoc_mensual", name: "Informe de Gestión CSOC Mensual", description: null }]),
   listRecentReports: vi.fn(async () => []),
+  listFailedRuns: vi.fn(async () => []),
+  getReportDetails: vi.fn(),
   listConversations: vi.fn(async () => []),
   getConversation: vi.fn(),
   getSourceStatus: vi.fn(async () => null),
@@ -202,25 +204,96 @@ describe("generating a report", () => {
 });
 
 describe("Informes", () => {
-  const report = (id: string, company: string, title: string): RecentReport => ({
-    report_id: id, conversation_id: `c-${id}`, company, title, version: 1, format: "docx", section_count: 11, created_at: "2026-12-03T14:42:00Z",
+  const report = (id: string, company: string, title: string, created_at = "2026-12-03T14:42:00Z"): RecentReport => ({
+    report_id: id, conversation_id: `c-${id}`, company, title, version: 1, format: "docx", created_at,
   });
 
-  it("groups by the month each report covers, with the company first, and filters", async () => {
+  const companies = () => within(screen.getByRole("table")).getAllByRole("row").flatMap((r) => r.querySelector("p")?.textContent ?? []);
+
+  it("lists every report, the most recently generated first, and filters", async () => {
     vi.mocked(api.listRecentReports).mockResolvedValue([
-      report("1", "ACME Corp", "Informe Correspondiente al período de octubre de 2026."),
-      report("2", "Globex Corporation", "Informe Correspondiente al período de noviembre de 2026."),
-      report("3", "ACME Corp", "Un título antiguo"),
+      report("1", "ACME Corp", "Informe Correspondiente al período de noviembre de 2026.", "2026-12-01T10:00:00Z"),
+      report("2", "Globex Corporation", "Informe Correspondiente al período de noviembre de 2026.", "2026-12-05T10:00:00Z"),
+      report("3", "ACME Corp", "Informe Correspondiente al período de noviembre de 2026.", "2026-12-06T10:00:00+00:00"),
+      report("4", "Initech", "Informe Correspondiente al período de diciembre de 2026.", "2026-12-02T10:00:00Z"),
     ]);
     render(<App start="/informes" />);
-    const groups = await screen.findAllByRole("rowheader");
-    expect(groups.map((g) => g.textContent)).toEqual(["Noviembre 2026", "Octubre 2026", "Otros períodos"]);
+    await screen.findByRole("table");
+    expect(companies()).toEqual(["ACME Corp", "Globex Corporation", "Initech", "ACME Corp"]);
 
     fireEvent.change(screen.getByLabelText("Empresa"), { target: { value: "ACME Corp" } });
-    expect(within(screen.getByRole("table")).queryByText("Globex Corporation")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Mes"), { target: { value: "2026-11" } });
+    expect(companies()).toEqual(["ACME Corp", "ACME Corp"]);
+    fireEvent.change(screen.getByLabelText("Mes"), { target: { value: "2026-12" } });
     expect(screen.getByText("Ningún informe coincide")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Quitar filtros" }));
-    expect(within(screen.getByRole("table")).getByText("Globex Corporation")).toBeInTheDocument();
+    expect(companies()).toHaveLength(4);
+  });
+
+  it("shows the attempts that failed, with the reason, and repeats them", async () => {
+    vi.mocked(api.listRecentReports).mockResolvedValue([
+      report("1", "ACME Corp", "Informe Correspondiente al período de noviembre de 2026.", "2026-12-18T18:30:00Z"),
+    ]);
+    vi.mocked(api.listFailedRuns).mockResolvedValue([
+      {
+        run_id: "e1", created_at: "2026-12-18T18:26:00Z", error: "La fuente no respondió.",
+        request: { company: "ACME Corp", start_date: "2026-11-01", end_date: "2026-11-30", template: null, audience: null, format: "pdf" },
+      },
+    ]);
+    const run = controlledRun();
+    render(<App start="/informes" />);
+    expect(await screen.findByText("La fuente no respondió.")).toBeInTheDocument();
+    expect(companies()).toEqual(["ACME Corp", "ACME Corp"]);
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar ACME Corp, Noviembre 2026" }));
+    expect(vi.mocked(api.generateReport).mock.calls[0][0]).toEqual({
+      company: "ACME Corp", start_date: "2026-11-01", end_date: "2026-11-30", format: "pdf", llm: { provider: "auto", model: null },
+    });
+    await run.finish();
+  });
+
+  it("still lists the reports when the failed attempts cannot be read", async () => {
+    vi.mocked(api.listRecentReports).mockResolvedValue([report("1", "ACME Corp", "Informe")]);
+    vi.mocked(api.listFailedRuns).mockRejectedValue(new Error("no"));
+    render(<App start="/informes" />);
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("tells what each version was generated with, and only what was recorded", async () => {
+    vi.mocked(api.listRecentReports).mockResolvedValue([{ ...report("1", "ACME Corp", "Informe"), version: 2 }]);
+    const version = { created_at: "2026-12-18T18:30:00Z", title: "Informe Correspondiente al período de noviembre de 2026.", format: "docx", change_summary: null };
+    vi.mocked(api.getReportDetails).mockResolvedValue({
+      report_id: "1",
+      company: "ACME Corp",
+      versions: [
+        {
+          ...version, version: 2, template: { name: "Plantilla 2026", deleted: true },
+          run: {
+            mode: "deterministic",
+            llm: {
+              provider: "Local", vendor: "Ollama", model: "qwen3:8b", requested_provider: "Auto", fallback_used: true,
+              fallback_reason: "Tiempo agotado", input_tokens: 4200, output_tokens: 900, latency_ms: 135_600,
+            },
+            request: { start_date: "2026-11-01", end_date: "2026-11-30", audience: null, focus_categories: null, risk_level_filter: ["Critico"], report_requirements: null },
+            generated_by: null, duration_ms: 152_000, estimated_cost_usd: null, system_version: "abc123",
+          },
+        },
+        { ...version, version: 1, template: null, run: null },
+      ],
+    });
+    render(<App start="/informes" />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Detalles de ACME Corp/ }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Detalles del informe" }));
+    expect(await dialog.findByText("qwen3:8b")).toBeInTheDocument();
+    for (const text of ["Local · Ollama", "Plantilla 2026 (ya eliminada)", "Crítico", "Todas", "1 al 30 de noviembre de 2026", "2 min 32 s", "Formulario"]) {
+      expect(dialog.getByText(text)).toBeInTheDocument();
+    }
+    expect(dialog.getByText(/tiempo agotado/)).toBeInTheDocument();
+    for (const missing of ["Por", "Costo estimado", "Petición"]) expect(dialog.queryByText(missing)).not.toBeInTheDocument();
+
+    fireEvent.change(dialog.getByLabelText("Versión"), { target: { value: "1" } });
+    expect(dialog.getByText(/No quedó registrado/)).toBeInTheDocument();
+    expect(dialog.getByText("Diseño de Invotecsa")).toBeInTheDocument();
+    expect(dialog.queryByText("qwen3:8b")).not.toBeInTheDocument();
+    expect(dialog.queryByText("Categorías")).not.toBeInTheDocument();
   });
 });

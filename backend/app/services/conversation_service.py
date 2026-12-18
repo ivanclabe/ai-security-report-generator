@@ -124,26 +124,18 @@ class ConversationService:
         }
 
     async def list_recent_reports(self, limit: int = 20) -> list[dict]:
-        reports = await self._reports.list_recent(limit)
-        items = []
-        for report in reports:
-            version = await self._reports.get_latest_version(report["id"])
-            if not version:
-                continue
-            spec = version.get("specification") or {}
-            items.append(
-                {
-                    "report_id": report["id"],
-                    "conversation_id": report["conversation_id"],
-                    "company": report.get("company"),
-                    "title": (spec.get("document_control") or {}).get("titulo"),
-                    "version": version["version"],
-                    "format": version.get("format") or "docx",
-                    "section_count": len(spec.get("sections", [])),
-                    "created_at": version.get("created_at") or report.get("created_at"),
-                }
-            )
-        return items
+        return [
+            {
+                "report_id": r["id"],
+                "conversation_id": r["conversation_id"],
+                "company": r.get("company"),
+                "title": r.get("title"),
+                "version": r["version"],
+                "format": r.get("format") or "docx",
+                "created_at": r["created_at"],
+            }
+            for r in await self._reports.list_recent(limit)
+        ]
 
     async def _template_for(self, conversation_id: str, user: CurrentUser | None) -> str | None:
         report = await self._reports.get_for_conversation(conversation_id)
@@ -320,6 +312,8 @@ class ConversationService:
             duration_ms=duration_ms,
             usage_metadata=usage_cb.usage_metadata,
             llm=run.summary(),
+            # known only now: the assistant works them out from the conversation
+            request=ReportRequest.from_state(final_state) if report_id else None,
         )
         await self._observe_run(
             "conversational", tracked_status, duration_ms, conversation_id,

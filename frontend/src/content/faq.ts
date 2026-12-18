@@ -23,7 +23,7 @@ export const FAQ: FaqCategory[] = [
       },
       {
         q: "¿Dónde encuentro los reportes generados?",
-        a: "En «Informes» está el historial con la última versión de cada informe, tanto los del formulario como los del Asistente. Están agrupados por mes y puedes filtrarlos por empresa. Desde ahí los descargas o abres su conversación para ajustarlos. Los cinco más recientes también aparecen en Inicio.",
+        a: "En «Informes» está el historial con la última versión de cada informe, tanto los del formulario como los del Asistente. Los más recientes van primero y puedes filtrarlos por empresa y por mes. Desde ahí los revisas, los descargas, los ajustas en el Asistente o ves en «Detalles» con qué se generaron: proveedor de IA, modelo, plantilla y filtros. Si un intento de los últimos 7 días falló, también aparece, con el motivo. Los cinco más recientes también aparecen en Inicio.",
         link: { to: "/informes", label: "Ver informes" },
       },
       {
@@ -42,7 +42,7 @@ export const FAQ: FaqCategory[] = [
       },
       {
         q: "¿Puedo usar mi propia plantilla de Word?",
-        a: "Sí. Un administrador la carga (.docx) al generar un informe o en Administración > Plantillas, y todo el equipo puede elegirla. El informe toma su encabezado, pie de página, estilos y colores. Para decidir dónde va cada dato, escribe marcadores como {{empresa}} o {{contenido}}; hay un ejemplo para descargar al cargarla. En Preferencias eliges cuál usar por defecto.",
+        a: "Sí. Un administrador la carga (.docx) al generar un informe o en Administración > Plantillas, y todo el equipo puede elegirla. El informe toma su encabezado, pie de página, estilos y colores, y añade al pie el recuadro de código, página, versión, fecha y clasificación si la plantilla no lo trae. Para decidir dónde va cada dato, escribe marcadores como {{empresa}} o {{contenido}}; hay un ejemplo para descargar al cargarla. En Preferencias eliges cuál usar por defecto.",
         link: { to: "/configuracion", label: "Abrir Preferencias" },
       },
       {

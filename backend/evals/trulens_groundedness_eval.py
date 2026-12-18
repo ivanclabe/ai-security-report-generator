@@ -97,18 +97,7 @@ async def _build_scenario_payload(scenario: dict) -> str:
 
 
 def _narrative_to_text(narrative) -> str:
-    parts = [
-        narrative.objective,
-        narrative.inventory_summary,
-        narrative.siem_summary,
-        narrative.network_summary,
-        narrative.email_summary,
-        narrative.threat_intel_summary,
-        narrative.compromise_indicators_summary,
-        *narrative.highlighted_activities,
-        *[f.statement for f in narrative.recommendations],
-    ]
-    return "\n".join(p for p in parts if p)
+    return "\n".join(f.statement for f in narrative.recommendations if f.statement)
 
 
 def _make_narrative_app(scenario_name: str):

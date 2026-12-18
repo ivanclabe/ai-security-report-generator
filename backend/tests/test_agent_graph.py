@@ -23,16 +23,8 @@ class _FakeChatModel:
         return _FakeStructuredRunnable(self._response)
 
 
-def _make_narrative(objective: str = "Assess August security posture.") -> ReportNarrative:
+def _make_narrative() -> ReportNarrative:
     return ReportNarrative(
-        objective=objective,
-        inventory_summary="Inventory is stable.",
-        siem_summary="SIEM activity was normal.",
-        network_summary="Network antigen activity was normal.",
-        email_summary="Email antigen activity was normal.",
-        threat_intel_summary="No notable threat intel activity.",
-        compromise_indicators_summary="No notable compromise indicators.",
-        highlighted_activities=["Nothing notable this period."],
         recommendations=[KeyFinding(statement="Enforce MFA", evidence=EvidenceRef(source_alarm_numbers=[]))],
     )
 
@@ -113,7 +105,7 @@ async def test_modification_reuses_data_when_only_narrative_changes(monkeypatch)
             ReportRequestUpdate(intent="modify_report", audience="executive"),
         ]
     )
-    narrative_responses = iter([_make_narrative("First pass objective."), _make_narrative("Executive-focused objective.")])
+    narrative_responses = iter([_make_narrative(), _make_narrative()])
 
     monkeypatch.setattr(
         "app.agents.nodes.understand_request.get_chat_model",

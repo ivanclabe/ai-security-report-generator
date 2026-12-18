@@ -15,9 +15,9 @@ import type { Evaluation, EvaluationMetrics, EvaluationResult, LLMProviderKind }
 const METRICS: { key: keyof EvaluationMetrics; label: string; help: string }[] = [
   { key: "extraction_accuracy", label: "Exactitud de extracción", help: "Empresa, período, formato y filtros entendidos de la petición." },
   { key: "severity_accuracy", label: "Clasificación de severidad", help: "Nivel de riesgo asignado frente a la escala del cliente." },
-  { key: "risk_identification", label: "Identificación de riesgos", help: "La narrativa nombra las categorías de alarmas más frecuentes." },
+  { key: "risk_identification", label: "Identificación de riesgos", help: "Las recomendaciones nombran las categorías de alarmas más frecuentes." },
   { key: "recommendation_quality", label: "Calidad de recomendaciones", help: "Sustentadas en alarmas reales y con contenido concreto." },
-  { key: "report_quality", label: "Calidad del informe", help: "Pasa la validación y la narrativa está completa." },
+  { key: "report_quality", label: "Calidad del informe", help: "Pasa la validación y sus recomendaciones llegan al documento, sin descartar ninguna por falta de datos." },
   { key: "consistency", label: "Consistencia", help: "Mismo resultado al repetir el mismo caso." },
 ];
 

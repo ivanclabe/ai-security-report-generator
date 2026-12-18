@@ -27,5 +27,7 @@ export const builtInTemplate = (templates: ReportTemplate[]) => templates.find((
 export const templateOrBuiltIn = (templates: ReportTemplate[], key: string | null | undefined) =>
   templates.find((t) => t.key === key && t.available !== false) ?? builtInTemplate(templates);
 
+export const BUILT_IN_LABEL = "Diseño de Invotecsa";
+
 /** The built-in row's name says what the report is, not how it looks. */
-export const templateLabel = (template: ReportTemplate) => (template.uploaded ? template.name : "Diseño de Invotecsa");
+export const templateLabel = (template: ReportTemplate) => (template.uploaded ? template.name : BUILT_IN_LABEL);

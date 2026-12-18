@@ -12,6 +12,7 @@ from app.schemas.api import LLMSelectionIn
 from app.security.context import CurrentUser
 from app.services import audit, llm_runtime
 from app.services.conversation_service import ConversationService
+from app.services.report import run_details
 from app.services.report.document import DocumentGenerationError, pdf_of
 from app.services.report.request import ReportRequest
 
@@ -53,8 +54,23 @@ async def generate_report(
 
 @router.get("")
 async def list_reports(limit: int = 20, service: ConversationService = Depends(get_conversation_service)):
-    """Recent reports (latest version of each) -- Inicio and "¿dónde están mis informes?"."""
+    """Latest version of each report, the most recently generated first."""
     return await service.list_recent_reports(max(1, min(limit, 50)))
+
+
+@router.get("/failed-runs")
+async def list_failed_runs():
+    """Form requests of the last days that ended without a report. Before /{report_id}."""
+    return await run_details.failed_runs()
+
+
+@router.get("/{report_id}/details")
+async def get_report_details(report_id: str, service: ConversationService = Depends(get_conversation_service)):
+    """What each version was generated with: AI, template, data requested, who and how long."""
+    report = await service.get_report(report_id)
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found")
+    return {"report_id": report_id, "company": report.get("company"), "versions": await run_details.of_report(report_id)}
 
 
 @router.get("/{report_id}")
