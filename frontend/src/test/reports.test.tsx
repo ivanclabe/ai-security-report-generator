@@ -85,7 +85,7 @@ describe("generating a report", () => {
       start_date: start,
       end_date: end,
       format: "docx",
-      report_type: "csoc_mensual",
+      template: undefined, // the built-in design
       focus_categories: undefined,
       risk_level_filter: undefined,
     });

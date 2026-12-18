@@ -7,6 +7,7 @@ const STORAGE_KEY = "ai_report_gen_prefs";
 export const DEFAULT_PREFERENCES: UserPreferences = {
   default_format: "docx",
   default_audience: "",
+  default_template: "",
   start_page: "/",
   density: "comfortable",
   reduce_motion: false,

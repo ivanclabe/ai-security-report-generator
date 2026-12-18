@@ -10,6 +10,7 @@ import { useOpenReport, useReportDownload } from "../hooks/useReportActions";
 import { formatDateTime } from "../lib/format";
 import { formatLabel, isFullMonth, monthLabel, reportPeriod, shortRange } from "../lib/period";
 import * as api from "../services/api";
+import { usePreviewStore } from "../store/usePreviewStore";
 import { useReportRunStore } from "../store/useReportRunStore";
 import type { RecentReport } from "../types";
 
@@ -51,6 +52,7 @@ export function ReportsPage() {
   const finishedRun = useReportRunStore((s) => s.phase === "done");
   const { download, downloadingId } = useReportDownload();
   const open = useOpenReport();
+  const preview = usePreviewStore((s) => s.open);
 
   useEffect(() => {
     let cancelled = false;
@@ -213,10 +215,19 @@ export function ReportsPage() {
                             <Button
                               size="sm"
                               variant="link"
-                              onClick={() => open(r.conversation_id)}
-                              aria-label={`Abrir ${r.name}, ${r.monthName}, en el asistente`}
+                              onClick={() => preview({ kind: "report", report: r, company: r.company, conversationId: r.conversation_id })}
+                              aria-label={`Vista previa de ${r.name}, ${r.monthName}`}
                             >
-                              Abrir
+                              Ver
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="link"
+                              className="max-sm:hidden"
+                              onClick={() => open(r.conversation_id)}
+                              aria-label={`Ajustar ${r.name}, ${r.monthName}, en el asistente`}
+                            >
+                              Ajustar
                             </Button>
                             <Button
                               size="sm"

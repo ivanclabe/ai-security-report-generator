@@ -9,7 +9,8 @@ export interface ReportDraft {
   /** null = the user's default (Preferencias). */
   format: "docx" | "pdf" | null;
   audience: string | null;
-  reportType: string;
+  /** Key of the template; null = the user's default (Preferencias). */
+  template: string | null;
   categoriesText: string;
   riskLevels: string[];
 }
@@ -27,7 +28,7 @@ export const useReportDraftStore = create<ReportDraftState>((set) => ({
     custom: { start: "", end: "" },
     format: null,
     audience: null,
-    reportType: "",
+    template: null,
     categoriesText: "",
     riskLevels: [],
   },

@@ -32,6 +32,8 @@ import type {
   SourceSettingsInput,
   SourceStatus,
   StreamEvent,
+  TemplateMarkers,
+  UploadedTemplate,
 } from "../types";
 
 const BASE_URL = "/api";
@@ -139,11 +141,32 @@ export const listRecentReports = (limit = 20) => request<RecentReport[]>(`/repor
 export const listCompanies = () => request<Company[]>("/companies");
 export const listReportTemplates = () => request<ReportTemplate[]>("/report-templates");
 
-async function downloadBlob(path: string, filename: string): Promise<void> {
-  const res = await fetch(`${BASE_URL}${path}`, { headers: await authHeaders() });
+export const getTemplateMarkers = () => request<TemplateMarkers>("/report-templates/markers");
+export const uploadReportTemplate = (name: string, file: File) =>
+  request<UploadedTemplate>(`/report-templates${query({ name })}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+    body: file,
+  });
+export const deleteReportTemplate = (key: string) => request<void>(`/report-templates/${key}`, { method: "DELETE" });
+
+async function fetchBlob(path: string, signal?: AbortSignal): Promise<Blob> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, { headers: await authHeaders(), signal });
+  } catch {
+    throw new ApiError(0, "No hay conexión con el servidor. Revisa tu red e intenta de nuevo.");
+  }
   if (!res.ok) throw await toApiError(res);
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
+  return res.blob();
+}
+
+/** The document as PDF: the same file a download gives, to look at it first. */
+export const getReportPreview = (reportId: string, signal?: AbortSignal) => fetchBlob(`/reports/${reportId}/preview`, signal);
+export const getTemplatePreview = (key: string, signal?: AbortSignal) => fetchBlob(`/report-templates/${key}/preview`, signal);
+
+async function downloadBlob(path: string, filename: string): Promise<void> {
+  const url = URL.createObjectURL(await fetchBlob(path));
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
@@ -153,6 +176,7 @@ async function downloadBlob(path: string, filename: string): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
+export const downloadTemplateExample = () => downloadBlob("/report-templates/example", "plantilla-de-ejemplo.docx");
 export const downloadReport = (reportId: string, filename: string) =>
   downloadBlob(`/reports/${reportId}/download`, filename);
 

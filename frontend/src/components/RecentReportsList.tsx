@@ -1,6 +1,7 @@
 import { useOpenReport, useReportDownload } from "../hooks/useReportActions";
 import { formatDateTime } from "../lib/format";
 import { formatLabel, periodName, reportPeriod } from "../lib/period";
+import { usePreviewStore } from "../store/usePreviewStore";
 import type { RecentReport } from "../types";
 import { IconDownload } from "./icons";
 import { Button } from "./ui/Button";
@@ -9,6 +10,7 @@ import { Button } from "./ui/Button";
 export function RecentReportsList({ reports }: { reports: RecentReport[] }) {
   const { download, downloadingId } = useReportDownload();
   const open = useOpenReport();
+  const preview = usePreviewStore((s) => s.open);
   return (
     <ul className="divide-y divide-line">
       {reports.map((r) => {
@@ -24,8 +26,16 @@ export function RecentReportsList({ reports }: { reports: RecentReport[] }) {
             </div>
             <p className="w-40 text-[13px] tabular-nums text-fg-muted">{formatDateTime(r.created_at)}</p>
             <div className="-mx-3 flex">
-              <Button size="sm" variant="link" onClick={() => open(r.conversation_id)} aria-label={`Abrir ${name} en el asistente`}>
-                Abrir
+              <Button
+                size="sm"
+                variant="link"
+                onClick={() => preview({ kind: "report", report: r, company: r.company, conversationId: r.conversation_id })}
+                aria-label={`Vista previa de ${name}`}
+              >
+                Ver
+              </Button>
+              <Button size="sm" variant="link" onClick={() => open(r.conversation_id)} aria-label={`Ajustar ${name} en el asistente`}>
+                Ajustar
               </Button>
               <Button
                 size="sm"

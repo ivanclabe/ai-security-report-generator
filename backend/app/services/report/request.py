@@ -27,6 +27,7 @@ class ReportRequest(BaseModel):
     framework: str | None = None
     report_requirements: str | None = None
     format: str = "docx"
+    template: str | None = None  # key of the Word template to draw on; None = the built-in design
 
     @classmethod
     def from_state(cls, state: "ReportState") -> "ReportRequest":
@@ -43,4 +44,5 @@ class ReportRequest(BaseModel):
             framework=state.get("framework"),
             report_requirements=state.get("report_requirements"),
             format=state.get("format") or "docx",
+            template=state.get("template"),
         )

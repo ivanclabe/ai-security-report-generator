@@ -12,6 +12,7 @@ export interface NavItem {
 
 export const ADMIN_TABS: (PageTab & { adminOnly: boolean })[] = [
   { to: "/fuente-de-datos", label: "Fuente de datos", adminOnly: false },
+  { to: "/configuracion/plantillas", label: "Plantillas", adminOnly: true },
   { to: "/configuracion/proveedores-ia", label: "Proveedores de IA", adminOnly: true },
   { to: "/configuracion/evaluacion-ia", label: "Evaluación de IA", adminOnly: true },
   { to: "/observabilidad", label: "Observabilidad", adminOnly: true },

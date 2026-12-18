@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useOpenReport, useReportDownload } from "../hooks/useReportActions";
 import { PROVIDER_LABELS } from "../store/useLLMStore";
+import { usePreviewStore } from "../store/usePreviewStore";
 import { RUN_STEPS, useReportRunStore } from "../store/useReportRunStore";
 import { IconAlertCircle, IconCheckCircle, IconChevronDown, IconCircle, IconDownload, IconX } from "./icons";
 import { SourceNotConfiguredNotice } from "./SourceNotConfiguredNotice";
@@ -44,6 +45,7 @@ export function ReportRunDock() {
   const navigate = useNavigate();
   const { download, downloadingId } = useReportDownload();
   const open = useOpenReport();
+  const preview = usePreviewStore((s) => s.open);
   if (phase === "idle" || !request) return null;
 
   const running = phase === "running";
@@ -103,8 +105,12 @@ export function ReportRunDock() {
 
       {phase === "done" && report && (
         <div className="mt-3 flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => preview({ kind: "report", report, company: request.company, conversationId })}>
+            Vista previa
+          </Button>
           <Button
             size="sm"
+            variant="secondary"
             onClick={() => download({ ...report, company: request.company })}
             loading={downloadingId === report.report_id}
             icon={<IconDownload className="h-3.5 w-3.5" aria-hidden="true" />}

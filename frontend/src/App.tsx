@@ -17,6 +17,7 @@ import { ReportsPage } from "./pages/ReportsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SourceSettingsPage } from "./pages/SourceSettingsPage";
 import { ForbiddenPage, NotFoundPage } from "./pages/StatusPages";
+import { TemplatesPage } from "./pages/TemplatesPage";
 import { useAuthStore } from "./store/useAuthStore";
 import { usePreferencesStore } from "./store/usePreferencesStore";
 
@@ -92,6 +93,14 @@ export default function App() {
         <Route path="faq" element={<FaqPage />} />
         <Route path="documentacion" element={<DocsPage />} />
         <Route path="configuracion" element={<SettingsPage />} />
+        <Route
+          path="configuracion/plantillas"
+          element={
+            <RequireAdmin>
+              <TemplatesPage />
+            </RequireAdmin>
+          }
+        />
         <Route
           path="configuracion/proveedores-ia"
           element={

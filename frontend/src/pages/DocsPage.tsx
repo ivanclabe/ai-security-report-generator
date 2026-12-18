@@ -32,7 +32,7 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
         <li>La plataforma descarga las alertas, las normaliza y calcula las métricas.</li>
         <li>Se redacta y valida el informe, y se genera el documento.</li>
         <li>
-          Lo descargas, o lo ajustas conversando con el Asistente (cada ajuste crea una versión nueva). El historial está en{" "}
+          Lo revisas en la vista previa y lo descargas, o lo ajustas conversando con el Asistente (cada ajuste crea una versión nueva). El historial está en{" "}
           <Link to="/informes">Informes</Link>.
         </li>
       </ol>

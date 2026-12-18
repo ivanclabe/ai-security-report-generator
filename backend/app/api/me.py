@@ -32,6 +32,7 @@ class MeOut(BaseModel):
 class Preferences(BaseModel):
     default_format: Literal["docx", "pdf"] = "docx"
     default_audience: str = Field(default="", max_length=40)
+    default_template: str = Field(default="", max_length=40)  # key of a report template; "" = the built-in design
     start_page: Literal["/", "/informes/nuevo", "/asistente"] = "/"
     density: Literal["comfortable", "compact"] = "comfortable"
     reduce_motion: bool = False

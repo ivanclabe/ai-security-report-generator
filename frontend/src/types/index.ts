@@ -76,14 +76,28 @@ export interface Company {
 export interface ReportTemplate {
   key: string;
   name: string;
-  description: string | null;
+  description?: string | null;
+  /** false: the built-in design. */
+  uploaded?: boolean;
+  /** false: its file is missing on the server. */
+  available?: boolean;
+}
+
+export interface UploadedTemplate extends ReportTemplate {
+  markers: string[];
+}
+
+export interface TemplateMarkers {
+  blocks: { name: string; description: string }[];
+  texts: { name: string; description: string }[];
 }
 
 export interface GenerateReportRequest {
   company: string;
   start_date: string;
   end_date: string;
-  report_type?: string;
+  /** Key of an uploaded Word template; none = the built-in design. */
+  template?: string;
   audience?: string;
   focus_categories?: string[];
   risk_level_filter?: string[];
@@ -105,6 +119,7 @@ export type ThemePreference = "light" | "dark" | "system";
 export interface UserPreferences {
   default_format: "docx" | "pdf";
   default_audience: string;
+  default_template: string; // key of an uploaded template; "" = the built-in design
   start_page: "/" | "/informes/nuevo" | "/asistente";
   density: "comfortable" | "compact";
   reduce_motion: boolean;

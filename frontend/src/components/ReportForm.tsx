@@ -2,9 +2,11 @@ import { useReportForm } from "../hooks/useReportForm";
 import { AUDIENCES } from "../lib/constants";
 import { formatLabel, longRange, shortRange } from "../lib/period";
 import { describeSelection, useLLMStore } from "../store/useLLMStore";
+import { templateLabel } from "../store/useTemplatesStore";
 import { CompanySelect } from "./CompanySelect";
 import { LLMSelector } from "./llm/LLMSelector";
 import { SourceNotConfiguredNotice } from "./SourceNotConfiguredNotice";
+import { TemplateSelect } from "./TemplateSelect";
 import { Alert } from "./ui/Alert";
 import { Button } from "./ui/Button";
 import { Disclosure } from "./ui/Disclosure";
@@ -116,26 +118,10 @@ export function ReportForm() {
             className="sm:max-w-[16.25rem]"
           />
 
+          <TemplateSelect templates={form.templates} value={form.template} onChange={(template) => update({ template })} />
+
           <Disclosure title="Más opciones" summary={optionsSummary}>
             <div className="space-y-6">
-              {form.templates.length > 1 && (
-                <Field label="Tipo de informe">
-                  {(props) => (
-                    <select
-                      {...props}
-                      value={form.template?.key}
-                      onChange={(e) => update({ reportType: e.target.value })}
-                      className="field-input"
-                    >
-                      {form.templates.map((t) => (
-                        <option key={t.key} value={t.key}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </Field>
-              )}
               <Field label="Nivel de detalle">
                 {(props) => (
                   <select {...props} value={form.audience} onChange={(e) => update({ audience: e.target.value })} className="field-input">
@@ -198,7 +184,7 @@ export function ReportForm() {
           <div className="lg:sticky lg:top-10 lg:rounded-xl lg:bg-primary-subtle lg:p-6">
             <div className="hidden lg:block">
               <p className="text-[13px] text-fg-muted">Vas a generar</p>
-              <p className="mt-1 text-base font-semibold text-fg">{form.template?.name ?? "Informe de seguridad"}</p>
+              <p className="mt-1 text-base font-semibold text-fg">Informe de gestión CSOC</p>
               <dl className="mb-6 mt-5 grid grid-cols-[5.5rem_1fr] gap-y-3 text-sm">
                 <dt className="text-fg-muted">Empresa</dt>
                 <dd className="text-fg">{form.company?.name ?? "—"}</dd>
@@ -206,6 +192,8 @@ export function ReportForm() {
                 <dd className="text-fg">{hasRange ? shortRange(range) : "—"}</dd>
                 <dt className="text-fg-muted">Formato</dt>
                 <dd className="text-fg">{formatLabel(form.format)}</dd>
+                <dt className="text-fg-muted">Plantilla</dt>
+                <dd className="break-words text-fg">{form.template ? templateLabel(form.template) : "—"}</dd>
               </dl>
             </div>
             <Button type="submit" size="lg" className="w-full" disabled={!form.canSubmit}>

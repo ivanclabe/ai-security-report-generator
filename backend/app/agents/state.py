@@ -23,6 +23,7 @@ class ReportState(TypedDict, total=False):
     framework: str | None
     report_requirements: str | None
     format: str | None
+    template: str | None  # Word template to draw on (None = the built-in design); set on every turn
 
     collected_data: Annotated[dict, _replace]
     analysis: Annotated[dict, _replace]

@@ -140,3 +140,11 @@ class ReportRepository:
 class ReportTemplateRepository:
     async def list_active(self) -> list[dict]:
         return await db.select("in_report_templates", filters={"is_active": True}, order="name.asc")
+
+    async def create(self, *, id: str, key: str, name: str, description: str) -> dict:
+        return await db.insert(
+            "in_report_templates", {"id": id, "key": key, "name": name, "description": description, "is_active": True}
+        )
+
+    async def deactivate(self, key: str) -> dict | None:
+        return await db.update("in_report_templates", {"key": key, "is_active": True}, {"is_active": False})

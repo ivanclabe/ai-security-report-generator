@@ -1,11 +1,13 @@
 import { useReportDownload } from "../hooks/useReportActions";
 import { formatLabel, periodName, reportPeriod } from "../lib/period";
+import { usePreviewStore } from "../store/usePreviewStore";
 import type { ReportInfo } from "../types";
 import { IconDownload, IconFileText } from "./icons";
 import { Button } from "./ui/Button";
 
 /** The report a message produced. */
-export function ReportCard({ report }: { report: ReportInfo }) {
+export function ReportCard({ report, company }: { report: ReportInfo; company?: string | null }) {
+  const preview = usePreviewStore((s) => s.open);
   const { download, downloadingId } = useReportDownload();
   const period = reportPeriod(report.title);
   const extension = report.format === "pdf" ? "pdf" : "docx";
@@ -20,10 +22,13 @@ export function ReportCard({ report }: { report: ReportInfo }) {
           <span>v{report.version}</span> · {report.section_count} secciones · {formatLabel(report.format)}
         </p>
       </div>
+      <Button size="sm" variant="secondary" onClick={() => preview({ kind: "report", report, company })}>
+        Vista previa
+      </Button>
       <Button
         size="sm"
         variant="secondary"
-        onClick={() => download(report)}
+        onClick={() => download({ ...report, company })}
         loading={downloadingId === report.report_id}
         icon={<IconDownload className="h-4 w-4" aria-hidden="true" />}
         aria-label={`Descargar (.${extension})`}

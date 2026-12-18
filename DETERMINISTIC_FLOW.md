@@ -73,7 +73,8 @@ POST /api/reports/generate
   "company": "THOMAS TGS-TPS",
   "start_date": "2026-07-01",
   "end_date": "2026-07-31",
-  "report_type": "csoc_mensual",   // opcional, default = plantilla activa
+  "report_type": "csoc_mensual",   // opcional: la estructura (capítulos) del informe
+  "template": "word-0123456789ab", // opcional: plantilla de Word cargada; sin ella, el diseño de Invotecsa
   "audience": "ejecutivo",         // "nivel de detalle" del formulario
   "focus_categories": ["Agente desconectado"],  // opcional
   "risk_level_filter": ["Critico", "Alto"],     // opcional
@@ -85,9 +86,9 @@ Respuesta: **SSE**, mismo vocabulario `{"event": "progress"/"result", ...}` que
 `POST /api/conversations/{id}/messages` ya usa para el chat — el frontend reutiliza literalmente el
 mismo componente (`ProgressStatus.tsx`) y el mismo tipo (`StreamEvent`) para ambas modalidades.
 
-Endpoints nuevos de apoyo (`app/api/reference_data.py`): `GET /api/companies` (lee `in_companies`,
-poblada desde la Fase 3 por la ingesta) y `GET /api/report-templates` (lee `in_report_templates`,
-poblada desde la Fase 4) — alimentan los selectores del formulario sin listas hardcodeadas en el
+Endpoints nuevos de apoyo (`app/api/reference_data.py`, `app/api/report_templates.py`): `GET /api/companies` (lee
+`in_companies`, poblada desde la Fase 3 por la ingesta) y `GET /api/report-templates` (lee
+`in_report_templates`, poblada desde la Fase 4 y por las plantillas de Word que cargan los administradores) — alimentan los selectores del formulario sin listas hardcodeadas en el
 frontend.
 
 ## 4. Reproducibilidad — qué se garantiza y qué no

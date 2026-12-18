@@ -14,6 +14,7 @@ from app.api import (
     me,
     observability,
     reference_data,
+    report_templates,
     reports,
     source_settings,
 )
@@ -135,6 +136,7 @@ def create_app() -> FastAPI:
     app.include_router(conversations.router)
     app.include_router(reports.router)
     app.include_router(reference_data.router)
+    app.include_router(report_templates.router)
     app.include_router(source_settings.router)
     app.include_router(audit_log.router)
     app.include_router(observability.router)

@@ -36,6 +36,16 @@ export const FAQ: FaqCategory[] = [
         link: { to: "/configuracion", label: "Abrir Preferencias" },
       },
       {
+        q: "¿Puedo revisar el informe antes de descargarlo?",
+        a: "Sí. Cuando termina, pulsa «Vista previa»; en «Informes» e Inicio, pulsa «Ver». Se abre el mismo documento que vas a descargar, con todas sus páginas. Si algo no está bien, «Ajustar en el asistente» crea una versión nueva.",
+        link: { to: "/informes", label: "Ver informes" },
+      },
+      {
+        q: "¿Puedo usar mi propia plantilla de Word?",
+        a: "Sí. Un administrador la carga (.docx) al generar un informe o en Administración > Plantillas, y todo el equipo puede elegirla. El informe toma su encabezado, pie de página, estilos y colores. Para decidir dónde va cada dato, escribe marcadores como {{empresa}} o {{contenido}}; hay un ejemplo para descargar al cargarla. En Preferencias eliges cuál usar por defecto.",
+        link: { to: "/configuracion", label: "Abrir Preferencias" },
+      },
+      {
         q: "¿Por qué el informe dice que una sección «no está disponible»?",
         a: "Algunas secciones dependen de datos que la fuente no entrega (por ejemplo, el ranking de rareza de correos). En lugar de inventar cifras, el informe lo declara explícitamente.",
       },

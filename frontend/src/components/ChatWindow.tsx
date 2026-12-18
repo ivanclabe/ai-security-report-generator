@@ -5,10 +5,11 @@ import { isFormRequest } from "../lib/conversations";
 import { conversationLabel, periodName, reportPeriod } from "../lib/period";
 import { useAuthStore } from "../store/useAuthStore";
 import { activeKey, useConversationStore } from "../store/useConversationStore";
+import { usePreviewStore } from "../store/usePreviewStore";
 import type { ChatMessage } from "../types";
 import { AssistantEmptyState } from "./AssistantEmptyState";
 import { Composer, type ComposerHandle } from "./Composer";
-import { IconChevronDown, IconDownload, IconMessage, IconPlus } from "./icons";
+import { IconChevronDown, IconDownload, IconEye, IconMessage, IconPlus } from "./icons";
 import { MessageBubble } from "./MessageBubble";
 import { TurnStatus } from "./TurnStatus";
 import { Alert } from "./ui/Alert";
@@ -30,8 +31,10 @@ function ContextBar({ onShowList }: { onShowList: () => void }) {
   const report = useConversationStore((s) => s.latestReportByConversation[activeKey(s)]);
   const startNewConversation = useConversationStore((s) => s.startNewConversation);
   const { download, downloadingId } = useReportDownload();
+  const preview = usePreviewStore((s) => s.open);
 
   const label = conversation ? conversationLabel(conversation.title) : { name: "Nueva conversación", detail: null };
+  const company = label.detail ? label.name : null;
   const period = reportPeriod(report?.title);
   const detail = [period ? periodName(period) : label.detail, report ? `Versión ${report.version}` : null].filter(Boolean).join(" · ");
   const iconButton = "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-2 md:hidden";
@@ -57,7 +60,17 @@ function ContextBar({ onShowList }: { onShowList: () => void }) {
         <Button
           variant="secondary"
           className="max-md:h-11 max-md:px-3"
-          onClick={() => download({ ...report, company: label.detail ? label.name : null })}
+          onClick={() => preview({ kind: "report", report, company })}
+          icon={<IconEye className="h-4 w-4" aria-hidden="true" />}
+        >
+          <span className="max-sm:sr-only">Vista previa</span>
+        </Button>
+      )}
+      {report && (
+        <Button
+          variant="secondary"
+          className="max-md:h-11 max-md:px-3"
+          onClick={() => download({ ...report, company })}
           loading={downloadingId === report.report_id}
           icon={<IconDownload className="h-4 w-4" aria-hidden="true" />}
         >

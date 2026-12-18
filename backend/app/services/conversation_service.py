@@ -13,6 +13,7 @@ from app.llm.types import LLMSelection
 from app.security.context import CurrentUser
 from app.services import audit, llm_runtime
 from app.services.observability import get_observability
+from app.services.report import word_templates
 from app.services.report.execution_tracking import finish_execution, start_execution
 from app.services.report.pipeline import run_deterministic
 from app.services.report.progress_messages import STATUS_MESSAGES
@@ -144,6 +145,11 @@ class ConversationService:
             )
         return items
 
+    async def _template_for(self, conversation_id: str, user: CurrentUser | None) -> str | None:
+        report = await self._reports.get_for_conversation(conversation_id)
+        latest = await self._reports.get_latest_version(report["id"]) if report else None
+        return await word_templates.for_conversation(latest, user)
+
     async def process_message(
         self,
         conversation_id: str,
@@ -170,7 +176,11 @@ class ConversationService:
             yield llm_event
 
         config = {"configurable": {"thread_id": conversation_id}}
-        graph_input = {"conversation_id": conversation_id, "user_request": user_message}
+        graph_input = {
+            "conversation_id": conversation_id,
+            "user_request": user_message,
+            "template": await self._template_for(conversation_id, user),
+        }
 
         started_at = time.monotonic()
         execution_id: str | None = None
@@ -278,6 +288,7 @@ class ConversationService:
                 file_path=final_state["report_file_path"],
                 specification=final_state.get("report_specification") or {},
                 change_summary=user_message,
+                template_id=word_templates.id_of(final_state.get("template")),
                 format=report_format,
             )
             report_id, report_version_id = report["id"], version["id"]
@@ -479,7 +490,7 @@ class ConversationService:
             file_path=str(final["document_path"]),
             specification=spec.model_dump(),
             change_summary="Generado desde formulario",
-            template_id=None,
+            template_id=word_templates.id_of(request.template),
             format=request.format,
         )
 

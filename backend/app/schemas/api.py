@@ -70,3 +70,19 @@ class ReportTemplateOut(BaseModel):
     key: str
     name: str
     description: str | None = None
+    uploaded: bool = False  # False: the built-in design
+    available: bool = True  # False: its file is not on this server
+
+
+class UploadedTemplateOut(ReportTemplateOut):
+    markers: list[str]  # the ones found in the file; none = only its letterhead and styles are used
+
+
+class TemplateMarker(BaseModel):
+    name: str
+    description: str
+
+
+class TemplateMarkersOut(BaseModel):
+    blocks: list[TemplateMarker]
+    texts: list[TemplateMarker]

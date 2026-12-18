@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { DocumentPreview } from "../components/DocumentPreview";
 import { IconMenu, IconX } from "../components/icons";
 import { ReportRunDock } from "../components/ReportRunDock";
 import { Toaster } from "../components/ui/Toaster";
 import { useLLMStore } from "../store/useLLMStore";
+import { usePreviewStore } from "../store/usePreviewStore";
 import { useReportRunStore } from "../store/useReportRunStore";
 import { useSourceStatusStore } from "../store/useSourceStatusStore";
 import { pageTitle } from "./navigation";
@@ -19,6 +21,7 @@ export function AppShell() {
   const loadStatus = useSourceStatusStore((s) => s.load);
   const loadLLM = useLLMStore((s) => s.load);
   const isGenerating = useReportRunStore((s) => s.phase === "running");
+  const isPreviewing = usePreviewStore((s) => s.target !== null); // only the notices go above it
 
   useEffect(() => {
     loadStatus();
@@ -30,7 +33,13 @@ export function AppShell() {
   }, [title]);
 
   // Signing out leaves the shell: the next user must not see this one's report.
-  useEffect(() => () => useReportRunStore.getState().dismiss(), []);
+  useEffect(
+    () => () => {
+      useReportRunStore.getState().dismiss();
+      usePreviewStore.getState().close();
+    },
+    [],
+  );
 
   // The report travels on this tab's connection: closing it would cancel the report.
   useEffect(() => {
@@ -95,13 +104,16 @@ export function AppShell() {
       </div>
 
       <div
-        className={`pointer-events-none fixed right-4 z-20 flex w-[min(22.5rem,calc(100vw-2rem))] flex-col gap-2 ${
+        className={`pointer-events-none fixed right-4 flex ${isPreviewing ? "z-[60]" : "z-20"} w-[min(22.5rem,calc(100vw-2rem))] flex-col gap-2 ${
           BOTTOM_BAR_PAGES.includes(pathname) ? "bottom-36" : "bottom-4"
         }`}
       >
         <Toaster />
-        <ReportRunDock />
+        <div hidden={isPreviewing}>
+          <ReportRunDock />
+        </div>
       </div>
+      <DocumentPreview />
     </div>
   );
 }
